@@ -57,6 +57,13 @@ const OMIT = rx('no (le |les |lo |la |los |las |se |me |nos )*(debolbi|debuelbo|
 const FUN = rx('(el|su|un|tu|muchos) corason(es)?( \\w+)?|el show|(un|el|unos) besos?|la atension|la sonrisa|una sonrisa|suspiros|el tiempo|el ambre|la ganas?|las ganas|la curiosidad|(una?|la|las|el|los|unos|unas|varias|varios) (cucaracha|cucarachas|mosca|moscas|sancudo|sancudos|araña|arañas|ormiga|ormigas|mosquito|mosquitos|raton|rata)');
 const GAME = rx('en (el |un |los )?(juego|juegos|bideojuego|bideojuegos|free fire|fornite|fortnite|minecraft|gta|parkes|ajedres|sueño|sueños|la pelicula|una pelicula)|jugando|una broma|es broma|mentiras? mentiras?|era mentira|es mentira|naa? mentira|mentira jaja');
 const HARM = rx('(a |para )?(que se )?(caerse|kaerse|golpearse|lastimarse|tropesarse|matarse|sufrir|escapar de la carcel|aser trampa|eskapar de la karsel)');
+// «ayudé a que se cayera», «logré que la echaran»: lo que importa es lo que se provocó, no el primer verbo
+const HURT = 'cayera|caiga|caer|caerse|golpeara|golpee|golpear|golpearse|lastimara|lastime|lastimar|lastimarse|tropezara|tropiece|tropezar|tropezarse|resbalara|resbale|resbalar|resbalarse|muriera|muera|morir|morirse|llorara|llore|llorar|sufriera|sufra|sufrir|perdiera|pierda|perder|quemara|queme|quemarse|ahogara|ahogue|ahogarse|enfermara|enferme|enfermarse|rompiera|rompa|pegaran|peguen|robaran|roben|atropellaran|echaran|despidieran|castigaran|arrestaran|regañaran';
+const HELPS = 'recuperara|recupere|sanara|sane|mejorara|mejore|comiera|coma|estudiara|estudie|aprendiera|aprenda|levantara|levante|encontrara|encuentre|salvara|salve|ganara|gane|consiguiera|consiga|atraparan|atrapen|capturaran|capturen';
+const CAUSES = set('ayude logre hice provoque deje permiti consegui'), GAINS = rx('peso|el miedo|la pena|la timidez|la berguensa|el bisio');
+const lead = (mid) => new RegExp('^(?:\\S+ ){0,4}?' + mid);
+const caused = (list, inf) => [lead(fon('(?:a |para )?que (no )?(?:(?:se|le|lo|la|les|los|las) |(?:mi|mis|un|una|el|la|su) \\S+ )*(?:' + list + ')(?= |$)').replace(/\(no \)/, '(no )')), inf ? lead('a (no )?(?:' + fon(list) + ')(?= |$)') : null];
+const HARMS = caused(HURT, true), GOODS = caused(HELPS, false);
 const CRIME = rx('(\\w+ )?(robo|robos|ladron|ladrones|ladrona|ratero|rateros|ratas|maltrato|maltratador|abuso|abusador|acoso|acosador|pelea|estafa|estafador|asalto|atraco|atracador|incendio|secuestro|matoneo|bullying|bulin|fraude|accidente|injusticia)');
 
 const CLIT = set('me te le les lo la los las se nos yo ya nada a nadie nunca siempre mas ni jamas en mi vida he habia hemos hubiera tampoco si'), NEG = set('no nunca jamas tampoco ni');
@@ -106,6 +113,13 @@ export function judgeLocal(text) {
         if (later?.who === 'inf' && bad) { used.add(F.findIndex((t, j) => j > i && find(t))); continue; }
         if (bad) push(neg ? -2 : 3, i); else if (later && later.w > 0) push(neg ? 2 : -2, i); if (later) for (let j = i; j < F.length; j++) used.add(j); continue;
       }
+      if (CAUSES.has(f) && !/ó$/.test(a) && who(i) !== 3) {
+        const rest = F.slice(i + 1).join(' '), hit = (L) => L.map((re) => re?.exec(rest)).find(Boolean), bad = hit(HARMS), good = bad ? null : hit(GOODS), m = bad ?? good;
+        GAINS.lastIndex = 0;
+        if (m) { if (!hyp && !GAINS.test(' ' + rest)) { const prevented = !!m[1]; if (bad) { if (!(neg && f !== 'deje' && f !== 'permiti' && !prevented)) push(prevented || neg ? 3 : -3, i); } else push(neg || prevented ? -2 : 2, i); } for (let j = i; j < F.length; j++) used.add(j); continue; }
+        if (/^(?:\S+ ){0,4}?(?:a |para )ke /.test(rest) && f !== 'deje') { for (let j = i; j < F.length; j++) used.add(j); continue; }   // «ayudé a que…» algo desconocido: mejor preguntar
+      }
+      if (HELP.has(f) && /^a (?:eskapar|uir)(?= |$)/.test(F.slice(i + 1).join(' ')) && !/insendio|fuego|derumbe|peligro|maltrato|violensia/.test(line)) { for (let j = i; j < F.length; j++) used.add(j); continue; }   // ¿escapar de qué? mejor preguntar
       if (STOP.has(f) && F[i + 1] === 'ke') { const v = F.slice(i + 2).map(find).find(Boolean); if (v) { if (who(i) !== 3 && !hyp) push(neg ? (v.w < 0 ? 3 : -2) : (v.w < 0 ? -2 : 2), i); for (let j = i; j < F.length; j++) used.add(j); } continue; }
       if (STOP.has(f) && F[i + 1] === 'de') { const v = find(F[i + 2] ?? ''); if (v) { if (who(i) !== 3 && !hyp) push(neg ? Math.sign(v.w) * 2 : -Math.sign(v.w) * 2, i, 3); } continue; }
       if (f === 'nege' && prev === 'me' && F[i + 1] === 'a') { const v = find(F[i + 2] ?? ''); if (v) push(-Math.sign(v.w) * 2, i, 3); continue; }

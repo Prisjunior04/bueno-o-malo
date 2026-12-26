@@ -28,7 +28,7 @@ class Actor {
     }
     if (!this.air) q.y = damp(q.y, ground(q.x, q.z), 16, dt);
     let dy = this.yawTo - this.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); this.yaw += dy * (1 - Math.exp(-9 * dt)); if (!this.air) this.ch.root.rotation.y = this.yaw;
-    this.ch.update(dt); this.ch.headPos(_v); _v.y += (this.ch.crown.visible ? 1.12 : this.look.extras.some((x) => TALL.has(x)) || TALL.has(this.look.hair) ? 1.2 : 0.92) * this.look.scale * this.ch.squash.scale.y; const d = _v.distanceTo(cam.position); this.tag.update(dt, _v, clamp(d * 0.15, 0.95, 2.0), cam);
+    this.ch.update(dt); this.ch.headPos(_v); const tall = this.look.extras.some((x) => TALL.has(x)) || TALL.has(this.look.hair); _v.y += (this.ch.crown.visible ? (tall ? 1.42 : 1.12) : tall ? 1.2 : 0.92) * this.look.scale * this.ch.squash.scale.y; const d = _v.distanceTo(cam.position); this.tag.update(dt, _v, clamp(d * 0.15, 0.95, 2.0), cam);
   }
 }
 
