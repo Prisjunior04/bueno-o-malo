@@ -16,8 +16,8 @@ button,input,textarea{font:inherit;color:inherit}
 #card header{display:flex;justify-content:space-between;gap:2cqw;background:var(--coral);color:#fff;font-weight:700;font-size:3.3cqw;line-height:1.2;padding:1.1cqw 3cqw}
 #card.good header{background:#e59a00}#card.bad header{background:var(--purple)}
 #c-body{padding:1.6cqw 3cqw 2.4cqw}
-#c-name{display:block;font-weight:800;font-size:6.2cqw;line-height:1.1;overflow-wrap:anywhere}
-#c-text{font-weight:600;font-size:4.5cqw;line-height:1.2;margin-top:.5cqw;overflow-wrap:anywhere}
+#c-name{display:block;font-weight:800;font-size:5.4cqw;line-height:1.1;overflow-wrap:anywhere}
+#c-text{white-space:pre-line;font-weight:600;font-size:4.5cqw;line-height:1.2;margin-top:.5cqw;overflow-wrap:anywhere}
 #score{position:absolute;left:3.4cqw;top:max(10.6cqh,calc(env(safe-area-inset-top) + 1cqh));display:flex;gap:2cqw;transition:transform .45s cubic-bezier(.3,1.2,.5,1)}
 #score>div{display:flex;align-items:center;gap:2.4cqw;border-radius:2.6cqw;padding:.5cqw 2.8cqw;border:.8cqw solid #fff6e2;box-shadow:0 1cqw 0 rgba(6,40,45,.5);font-weight:800;font-size:4cqw;color:#fff}
 #score .good{background:#e08f00}#score .bad{background:var(--purple)}
@@ -28,10 +28,12 @@ button,input,textarea{font:inherit;color:inherit}
 #banner.on{animation:slam 1.5s both}
 #banner.good{background:#f0a000}#banner.bad{background:var(--purple)}
 #banner b{display:block;font:400 17.5cqw/1 Bungee;-webkit-text-stroke:0;text-shadow:0 1.1cqw 0 rgba(60,20,0,.45)}
+#banner em{display:block;font-style:normal;font-weight:800;font-size:5.6cqw;line-height:1.15;overflow-wrap:anywhere;padding:0 3cqw}
+#banner.none{background:#0f7f86}#banner.none b{font-size:9.6cqw;line-height:1.15}#banner.none.on{animation-duration:3s}
 #banner.bad b{color:#ffb057}
 #banner span{font-weight:800;font-size:5.6cqw;line-height:1.1}
 @keyframes slam{0%{transform:scale(2.6) rotate(-14deg);opacity:0}12%{transform:scale(.92) rotate(-2deg);opacity:1}20%{transform:scale(1.04) rotate(-4deg)}28%,80%{transform:scale(1) rotate(-3deg);opacity:1}100%{transform:scale(.7) translateY(12cqh) rotate(3deg);opacity:0}}
-#toast{position:absolute;left:50%;bottom:calc(11cqh + env(safe-area-inset-bottom));transform:translate(-50%,2cqh);background:var(--ink);color:#fff;font-weight:700;font-size:16px;line-height:1.25;border-radius:14px;padding:10px 16px;opacity:0;transition:.25s;pointer-events:none;max-width:86%;text-align:center}
+#toast{position:absolute;left:50%;bottom:calc(11cqh + env(safe-area-inset-bottom));transform:translate(-50%,2cqh);background:var(--ink);color:#fff;font-weight:700;font-size:16px;line-height:1.25;border-radius:14px;padding:10px 16px;opacity:0;transition:.25s;pointer-events:none;width:max-content;max-width:86%;text-align:center}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 #gear{position:absolute;right:14px;bottom:calc(16px + env(safe-area-inset-bottom));width:52px;height:52px;border-radius:50%;border:3px solid var(--cream);background:var(--ink);color:var(--cream);display:none;place-items:center;cursor:pointer}
 .play #gear{display:grid}
@@ -52,7 +54,7 @@ body:not(.ready) #intro{background:var(--deep);justify-content:center;padding-bo
 #p-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
 #panel h2{font:400 21px/1.1 Bungee}#panel h3{font-size:18px;font-weight:800;margin:14px 0 4px}
 #panel label{font-weight:700;font-size:16px}
-#panel input:not([type=checkbox]),#panel textarea{display:block;width:100%;font-size:16px;font-weight:500;line-height:1.3;background:#fff;border:2px solid var(--ink);border-radius:12px;padding:10px 12px;margin:2px 0 10px;resize:none}
+#panel input:not([type=checkbox]),#panel textarea,#panel select{display:block;width:100%;font-size:16px;font-weight:500;line-height:1.3;background:#fff;border:2px solid var(--ink);border-radius:12px;padding:10px 12px;margin:2px 0 10px;resize:none}
 #panel ::placeholder{color:#5d7d80;opacity:1}
 #panel button{min-height:46px;border-radius:12px;border:2px solid var(--ink);background:#fff;font-weight:700;font-size:16px;line-height:1.1;padding:6px 10px;cursor:pointer;touch-action:manipulation}
 #panel button:active{transform:translateY(2px)}
@@ -60,8 +62,12 @@ body:not(.ready) #intro{background:var(--deep);justify-content:center;padding-bo
 #panel button[aria-pressed=true]{background:var(--ink);color:#fff}
 :focus-visible{outline:3px solid #1f9fa8;outline-offset:2px}
 #p-acts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin:14px 0}
-#l-demo,#l-reads{display:flex;gap:12px;align-items:center;min-height:46px;cursor:pointer}#panel label input[type=checkbox]{width:26px;height:26px;accent-color:var(--coral);flex:none}#panel label small{display:block;font-weight:500;font-size:14px;line-height:1.2}
-#q-list{list-style:none;padding:0}#q-list li{padding:7px 0;border-top:1px solid rgba(18,70,77,.22);line-height:1.25;font-size:15px;overflow-wrap:anywhere}#q-list b{display:block;font-size:16px}
+#l-demo{display:flex;gap:12px;align-items:center;min-height:46px;cursor:pointer}#panel label input[type=checkbox]{width:26px;height:26px;accent-color:var(--coral);flex:none}#panel label small{display:block;font-weight:500;font-size:14px;line-height:1.2}
+#q-list,#now{list-style:none;padding:0}#q-list li,#now li{padding:7px 0;border-top:1px solid rgba(18,70,77,.22);line-height:1.25;font-size:15px;overflow-wrap:anywhere}#q-list b,#now b{font-size:16px}#panel li i{font-style:normal;margin-left:6px}#panel li q,#panel li small{display:block}#panel li small{font-size:14px;margin-top:2px}
+.fix{display:grid;grid-template-columns:1fr 1fr 1.5fr;gap:6px;margin-top:6px}#panel .fix button{min-height:44px;font-size:15px}
+#g-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}#g-row small{display:block;font-weight:500;font-size:13px}
+#t-state,#j-by{font-size:15px;line-height:1.3;margin-bottom:8px}#t-state.conectado{font-weight:800;color:#0b6b3a}
+#f-live details{margin:0 0 10px}#f-live summary{min-height:44px;line-height:44px;font-weight:700;cursor:pointer}
 #p-note{font-size:14px;line-height:1.35;margin-top:12px}
 @media (max-width:859px){
  #panel{position:fixed;left:0;right:0;bottom:0;max-height:62dvh;max-height:62vh;border-radius:22px 22px 0 0;transform:translateY(105%);visibility:hidden;transition:transform .35s cubic-bezier(.2,.9,.3,1),visibility .35s;z-index:5;box-shadow:0 -6px 0 rgba(6,40,45,.35)}

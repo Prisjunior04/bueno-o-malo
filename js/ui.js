@@ -1,16 +1,23 @@
 // Interfaz: tarjeta, marcadores, rótulo de veredicto y panel de control (separado de la escena).
-const $ = (id) => document.getElementById(id);
+import { GIFTS } from './gifts.js';
+import { JUDGES } from './brain.js';
+const $ = (id) => document.getElementById(id), LABEL = { good: 'Bueno', bad: 'Malo', none: 'Sin veredicto' };
+const el = (tag, text, props = {}) => Object.assign(document.createElement(tag), { textContent: text }, props);
 export class UI {
-  constructor({ director, queue, demo, sound, st, box }) {
-    Object.assign(this, { director, queue, demo, sound, st, box }); const B = document.body.classList, card = $('card'), banner = $('banner');
+  constructor({ director, queue, demo, sound, st, box, brain, gifts, tiktok }) {
+    Object.assign(this, { director, queue, demo, sound, st, box, brain, gifts, tiktok, news: [] }); const B = document.body.classList, card = $('card'), banner = $('banner');
     const layout = () => { $('score').style.transform = card.classList.contains('on') ? `translateY(${card.offsetHeight + box.clientWidth * 0.03}px)` : ''; };
-    director.addEventListener('card', ({ detail: { p, num, replay } }) => { card.className = 'on'; $('c-num').textContent = `Participante n.º ${num}`; $('c-tag').textContent = replay ? 'Repetición' : 'En juicio'; $('c-name').textContent = p.name; $('c-text').textContent = `«${p.comment}»`; layout(); });
-    director.addEventListener('verdict', ({ detail: { v, score, p } }) => { card.classList.add(v); $('c-tag').textContent = v === 'good' ? '¡Bueno!' : '¡Malo!'; banner.firstElementChild.textContent = v === 'good' ? '¡Bueno!' : '¡Malo!'; banner.lastElementChild.textContent = v === 'good' ? 'Al portal dorado' : 'Le toca cocotazo'; banner.className = v; void banner.offsetWidth; banner.classList.add('on'); this.score(score, v); });
+    director.addEventListener('card', ({ detail: { p, num, replay } }) => { card.className = 'on'; $('c-num').textContent = `${p.demo ? 'Demo' : 'Participante'} n.º ${num}`; $('c-tag').textContent = replay ? 'Repetición' : JUDGES[p.judge]?.name ?? 'En juicio'; banner.className = ''; $('c-name').textContent = p.name; $('c-text').textContent = `«${p.comment}»`; layout(); });
+    director.addEventListener('verdict', ({ detail: { v, score, p } }) => { card.classList.add(v); $('c-tag').textContent = v === 'good' ? '¡Bueno!' : '¡Malo!'; say(p, v, v === 'good' ? '¡Bueno!' : '¡Malo!', v === 'good' ? 'Al portal dorado' : 'Le toca cocotazo'); this.score(score, v); });
+    director.addEventListener('ask', ({ detail: { p } }) => { $('c-tag').textContent = 'Sin veredicto'; say(p, 'none', 'Sin veredicto', 'Comenta qué hiciste'); });
+    director.addEventListener('undecided', ({ detail: { p } }) => { $('c-tag').textContent = 'Sin veredicto'; say(p, 'none', 'Sin veredicto', 'No suma ni resta'); });
+    gifts.addEventListener('gift', ({ detail }) => { if (this.news.push(detail.text) > 6) this.news.shift(); if (!this.telling) this.tell(); });
     director.addEventListener('score', ({ detail }) => this.score(detail)); director.addEventListener('done', () => { card.className = ''; banner.className = ''; layout(); });
+    const say = (p, cls, big, small) => { $('b-who').textContent = p.name; banner.querySelector('b').textContent = big; $('b-sub').textContent = small; banner.className = cls; void banner.offsetWidth; banner.classList.add('on'); };
     addEventListener('resize', layout);
     // --- panel
     const open = (v) => { B.toggle('open', v); $('gear').setAttribute('aria-expanded', v); }; $('gear').onclick = () => open(true); $('p-close').onclick = () => open(false);
-    $('f-add').onsubmit = (e) => { e.preventDefault(); const p = queue.add({ name: $('i-name').value, comment: $('i-text').value }); if (!p) return this.toast('Escribe un nombre (o la cola está llena).'); $('i-name').value = $('i-text').value = ''; $('i-name').blur(); $('i-text').blur(); this.toast(`${p.name} ya está en la fila`); };
+    $('f-add').onsubmit = (e) => { e.preventDefault(); const p = queue.add({ user: $('i-name').value, comment: $('i-text').value }); if (!p) return this.toast('Escribe el usuario y su comentario (o la fila está llena).'); $('i-name').value = $('i-text').value = ''; $('i-name').blur(); $('i-text').blur(); this.toast(`${p.name} ya está en la fila`); };
     $('b-pause').onclick = () => { st.paused = !st.paused; $('b-pause').textContent = st.paused ? 'Continuar' : 'Pausar'; $('b-pause').setAttribute('aria-pressed', st.paused); if (sound.ctx) st.paused ? sound.ctx.suspend() : sound.ctx.resume(); };
     const resume = () => { if (st.paused) $('b-pause').click(); };
     $('b-skip').onclick = () => { resume(); this.toast(director.skip() ? 'Turno saltado' : 'No hay nadie en la plataforma'); };
@@ -18,16 +25,39 @@ export class UI {
     $('b-reset').onclick = () => { director.resetScore(); this.toast('Marcadores en cero'); };
     $('b-sound').onclick = () => { sound.setOn(!sound.on); $('b-sound').textContent = sound.on ? 'Silenciar' : 'Activar sonido'; $('b-sound').setAttribute('aria-pressed', !sound.on); };
     $('i-demo').onchange = (e) => { if (e.target.checked) demo.start(queue); else { demo.stop(); queue.dropDemo(); } };
-    $('i-reads').onchange = (e) => { director.reads = e.target.checked; };
     $('b-full').onclick = () => this.full(true);
     let tap = 0; box.addEventListener('pointerup', () => { sound.ctx && !st.paused && sound.unlock(); const t = performance.now(); if (B.contains('clean') && t - tap < 380) this.full(false); tap = t; });
     for (const e of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(e, () => { if (!(document.fullscreenElement || document.webkitFullscreenElement) && this.native) { this.native = false; B.remove('clean'); } });
-    queue.addEventListener('change', () => this.list()); this.list();
+    queue.addEventListener('change', () => this.list()); brain.addEventListener('change', () => this.list()); for (const n of ['turn', 'card', 'ask', 'verdict', 'undecided', 'done']) director.addEventListener(n, () => this.list()); this.list(); this.live();
+    // corrección manual: vale para quien está en juicio y para la fila, siempre antes de la animación
+    $('panel').addEventListener('click', (e) => { const b = e.target.closest('[data-fix]'); if (!b) return; const p = [queue.current, ...queue.list].find((x) => x?.id === b.dataset.id); this.toast(p && brain.correct(p, p.manual === b.dataset.fix ? null : b.dataset.fix) ? `${p.name}: ${p.manual ? LABEL[p.manual] : 'decide el juez'}` : 'Ya hubo veredicto'); });
+    // regalos simulados
+    $('g-row').append(...Object.entries(GIFTS).map(([k, g]) => { const b = el('button', g.label); b.append(el('small', g.text)); b.onclick = () => { const p = [...queue.list].find((x) => x.id === $('g-who').value); if (!p) return this.toast('No hay nadie en la fila'); gifts.receive({ id: p.id, user: p.user, gift: g.names[0], demo: true }); }; return b; }));
     document.addEventListener('visibilitychange', () => { if (!document.hidden && st.running) { this.wake(); if (sound.ctx && !st.paused) sound.ctx.resume(); } });
   }
   ready(go) { const b = $('play'); b.disabled = false; b.onclick = () => { this.sound.unlock(); document.body.classList.add('play'); this.wake(); go(); }; }
   score(s, v) { $('s-good').textContent = s.good; $('s-bad').textContent = s.bad; if (v) { const e = $('s-' + v).parentElement; e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); } }
-  list() { const q = this.queue; $('q-n').textContent = `(${q.size})`; $('q-list').replaceChildren(...q.peek(8).map((p) => { const li = document.createElement('li'), b = document.createElement('b'); b.textContent = p.name + (p.demo ? ' · demo' : ''); li.append(b, p.comment); return li; })); }
+  fix(p) { const d = el('div', '', { className: 'fix' }); for (const v of ['good', 'bad', 'none']) { const b = el('button', LABEL[v], { type: 'button' }); b.dataset.fix = v; b.dataset.id = p.id; b.setAttribute('aria-pressed', p.manual === v); d.append(b); } return d; }
+  why(p) { if (p.manual) return `Corregido a mano: ${LABEL[p.manual]}`; const r = p.ruling; if (!r) return ''; if (r.state === 'pending') return 'Consultando al modelo de lenguaje…'; return `${LABEL[r.v]}: ${r.why} (${r.by}${r.fail ? '; el modelo no respondió' : ''})`; }
+  row(p) { const li = document.createElement('li'); li.append(el('b', p.name + (p.demo ? ' · demo' : '')), ...(p.display ? [el('i', p.display)] : []), el('q', p.comment), el('small', this.why(p)), this.fix(p)); return li; }
+  list() {
+    const q = this.queue, c = q.current; $('q-n').textContent = `(${q.size})`; $('q-list').replaceChildren(...q.peek(8).map((p) => this.row(p)));
+    $('now').replaceChildren(...(c && !c.closed ? [this.row(c)] : [el('li', c ? `${c.name}: el veredicto ya salió` : 'Nadie en la plataforma')])); $('j-name').textContent = JUDGES[this.brain.mode].name; $('j-by').textContent = this.brain.remote ? 'Analiza un modelo de lenguaje; si falla, reglas locales.' : 'Analizan reglas locales (no es inteligencia artificial).';
+    const s = $('g-who'), old = s.value; s.replaceChildren(...q.peek(40).map((p, i) => el('option', `${i + 1}. ${p.name}`, { value: p.id }))); if (q.list.some((p) => p.id === old)) s.value = old;
+  }
+  /** Conexión con el LIVE a través del servidor propio. */
+  live() {
+    const t = this.tiktok, T = { apagado: 'Sin conexión con TikTok. Lo que ves es simulado.', conectando: 'Conectando con el LIVE…', conectado: 'Conectado al LIVE', sin_live: 'Esa cuenta no está en LIVE ahora. Se reintenta solo.', terminado: 'El LIVE terminó.', error: 'TikTok no aceptó la conexión. Se reintenta solo.' };
+    $('t-host').value = t.host; $('t-base').value = t.base; $('t-key').value = t.key;
+    const show = () => { const on = t.state !== 'apagado'; $('t-state').textContent = t.state === 'conectado' ? `Conectado al LIVE de @${t.host}` : (T[t.state] ?? t.state) + (t.detail ? ` (${t.detail})` : ''); $('t-state').className = t.state; $('t-go').textContent = on ? 'Desconectar' : 'Conectar con mi LIVE'; if (t.state === 'conectado' && $('i-demo').checked) $('i-demo').click(); };
+    t.addEventListener('state', show); show();
+    $('f-live').onsubmit = async (e) => {
+      e.preventDefault(); if (t.state !== 'apagado') { t.stop(); this.brain.setRemote(null); return; }
+      t.config({ base: $('t-base').value, key: $('t-key').value, host: $('t-host').value }); if (!t.base) { $('f-live').querySelector('details').open = true; return this.toast('Falta la dirección de tu servidor', 3000); }
+      try { const s = await t.check(); this.brain.setRemote(s.ia ? (b) => t.post('/api/juzgar', b) : null); if (t.host) t.start(); else this.toast('Escribe tu @usuario de TikTok'); } catch (err) { this.toast(err.message, 3500); }
+    };
+  }
+  tell() { const n = this.news.shift(); this.telling = !!n; if (n) { this.toast(n, 2600); setTimeout(() => this.tell(), 2900); } }
   toast(t, ms = 2200) { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(this.tt); this.tt = setTimeout(() => e.classList.remove('on'), ms); }
   /** iPhone no permite pantalla completa real en páginas web: ahí se ocultan los controles igualmente. */
   async full(on) {

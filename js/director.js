@@ -2,7 +2,6 @@
 import * as T from '../vendor/three.bundle.js';
 import { Character, randomLook } from './character.js';
 import { NameTag } from './fx.js';
-import { decide } from './verdict.js';
 import { clamp, damp, lerp, smooth, easeOut, rand } from './util.js';
 
 const SLOTS = [[-2.62, 1.9], [-2.55, 2.95], [-2.35, 4.0], [-2.15, 5.05]].map(([x, z]) => new T.Vector3(x, 0, z));
@@ -14,6 +13,7 @@ function ground(x, z) {
   for (const [P, F] of [[GP, GF], [BP, BF]]) { const dx = x - P.x, dz = z - P.z, t = dx * F.x + dz * F.z, s = Math.abs(dx * F.z - dz * F.x); if (s < 1.9 && t < 1.3) h = Math.max(h, 0.3 * smooth((1.2 - t) / 0.65)); } return h;
 }
 
+const TALL = new Set(['gorro', 'helice', 'fiesta', 'cresta', 'afro']);   // con estos, la etiqueta sube para que no la tapen
 class Actor {
   constructor(gltf, clone, scene, mirror) { this.ch = new Character(gltf, clone); scene.add(this.ch.root); this.tag = new NameTag(scene, mirror); this.path = []; this.pos = this.ch.root.position; this.yaw = 0; this.yawTo = 0; this.free = true; this.air = false; }
   dress(p, look) { this.p = p; this.look = look; this.ch.setLook(look); this.ch.reset(); this.ch.root.visible = true; this.free = false; this.air = false; this.path = []; this.tag.set(p.name, 'wait'); this.tag.to = 1; this.tag.k = 0; }
@@ -28,14 +28,14 @@ class Actor {
     }
     if (!this.air) q.y = damp(q.y, ground(q.x, q.z), 16, dt);
     let dy = this.yawTo - this.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); this.yaw += dy * (1 - Math.exp(-9 * dt)); if (!this.air) this.ch.root.rotation.y = this.yaw;
-    this.ch.update(dt); this.ch.headPos(_v); _v.y += (this.ch.crown.visible ? 1.12 : 0.92) * this.look.scale * this.ch.squash.scale.y; const d = _v.distanceTo(cam.position); this.tag.update(dt, _v, clamp(d * 0.15, 0.95, 2.0), cam);
+    this.ch.update(dt); this.ch.headPos(_v); _v.y += (this.ch.crown.visible ? 1.12 : this.look.extras.some((x) => TALL.has(x)) || TALL.has(this.look.hair) ? 1.2 : 0.92) * this.look.scale * this.ch.squash.scale.y; const d = _v.distanceTo(cam.position); this.tag.update(dt, _v, clamp(d * 0.15, 0.95, 2.0), cam);
   }
 }
 
 export class Director extends EventTarget {
-  constructor({ gltf, clone, scene, mirror, stage, judge, fx, cam, sound, queue }) {
-    super(); Object.assign(this, { stage, judge, fx, cam, sound, queue }); this.actors = Array.from({ length: 7 }, () => new Actor(gltf, clone, scene, mirror)); this.line = []; this.cur = null; this.score = { good: 0, bad: 0 }; this.num = 0; this.dt = 0; this.tasks = []; this.focus = new T.Vector3(0, 0.6, 0);
-    this.last = null; this.phase = 'idle'; this.rng = Math.random; this.reads = true; queue.addEventListener('change', () => (this.dirty = true)); this.dirty = true; stage.score = this.score; stage.onTick = () => { if (this.phase === 'think') sound.play('tick', stage.scr.k); };
+  constructor({ gltf, clone, scene, mirror, stage, judge, fx, cam, sound, queue, brain }) {
+    super(); Object.assign(this, { stage, judge, fx, cam, sound, queue, brain }); this.actors = Array.from({ length: 7 }, () => new Actor(gltf, clone, scene, mirror)); this.line = []; this.cur = null; this.score = { good: 0, bad: 0 }; this.num = 0; this.dt = 0; this.tasks = []; this.focus = new T.Vector3(0, 0.6, 0);
+    this.last = null; this.phase = 'idle'; queue.addEventListener('change', () => (this.dirty = true)); this.dirty = true; stage.score = this.score; stage.onTick = () => { if (this.phase === 'think') sound.play('tick', stage.scr.k); };
   }
   emit(type, detail) { this.dispatchEvent(new CustomEvent(type, { detail })); }
   // ---------- tareas en tiempo de juego (se pueden pausar y cancelar)
@@ -47,10 +47,10 @@ export class Director extends EventTarget {
   // ---------- fila visible: actor i <-> queue.list[i]
   syncLine() {
     this.dirty = false; const want = this.queue.peek(SLOTS.length);
-    while (this.line.length > want.length) this.line.pop().hide();
+    // cada muñeco pertenece a una persona (por ID): si alguien avanza, camina con su nombre, su ropa y su frase
+    const had = this.line; for (const a of had) if (!want.some((p) => p.id === a.p.id)) a.hide(); this.line = [];
     want.forEach((p, i) => {
-      let a = this.line[i]; if (!a) { a = this.actors.find((x) => x.free); if (!a) return; a.dress(p, randomLook()); a.pos.copy(SPAWN); a.pos.z += this.first ? 0 : 0; a.yaw = a.yawTo = Math.PI; this.line[i] = a; if (!this.ready) { a.pos.copy(SLOTS[i]); a.yaw = a.yawTo = 0.75; a.slot = i; a.ch.play('idle', 0); } }
-      else if (a.p.id !== p.id) { a.p = p; a.tag.set(p.name, 'wait'); a.tag.k = 0.2; }
+      let a = had.find((x) => !x.free && x.p.id === p.id); if (a) { this.line[i] = a; a.p = p; a.tag.set(p.name, 'wait'); } else { a = this.actors.find((x) => x.free && x !== this.cur); if (!a) return; a.dress(p, (p.look ??= randomLook())); a.pos.copy(SPAWN); a.pos.z += this.first ? 0 : 0; a.yaw = a.yawTo = Math.PI; this.line[i] = a; if (!this.ready) { a.pos.copy(SLOTS[i]); a.yaw = a.yawTo = 0.75; a.slot = i; a.ch.play('idle', 0); } else a.slot = -1; }
       if (a.slot !== i) { a.slot = i; a.go([SLOTS[i]], 1.35); }
     }); this.line = this.line.filter(Boolean);
   }
@@ -61,13 +61,29 @@ export class Director extends EventTarget {
   pathIn(a) { a.go([new T.Vector3(-1.7, 0, 1.3), CENTER], 1.75, 'walk'); }
 
   *turn() {
-    const { cam, stage, judge, sound } = this; const a = this.line.shift(); this.cur = a; this.num++; const p = this.queue.next(); a.p = p; a.slot = -1; a.verdict = null; this.phase = 'enter'; this.syncLine(); a.tag.set(p.name, 'live');
+    const { cam, stage, judge, sound } = this; this.syncLine(); const a = this.line.shift(); this.cur = a; this.num++; const p = this.queue.next(); a.p = p; p.judge = this.brain.mode; this.brain.study(p); a.slot = -1; a.verdict = null; this.phase = 'enter'; this.syncLine(); a.tag.set(p.name, 'live');
     // 1. entra el participante
     stage.setMood('show'); stage.laugh = false; judge.play('idle'); judge.setFace('neutral'); judge.lookTo.set(0, -0.5); judge.needleTo = 0; stage.showScreen('name', { name: p.name, num: this.num }); cam.shot('enter', 1.9); cam.follow((t) => { t.x = clamp(a.pos.x * 0.8, -2.3, 0); });
     this.pathIn(a); a.ch.setFace('smile'); this.emit('turn', { p, num: this.num }); yield* this.until(() => !a.moving);
     // 2. saluda y se lee su comentario
     a.yawTo = 0.1; a.ch.play('wave', 0.25); cam.shot('comment', 2.2, [-0.12, 0.02, -0.12]); this.emit('card', { p, num: this.num }); sound.play('card'); yield 1.7; a.ch.play('idle', 0.35); yield clamp(p.comment.length * 0.030, 0.5, 2.2);
-    yield* this.judging(a); yield* this.verdict(a, true);
+    for (let again = false; ; again = true) {
+      yield* this.judging(a); yield* this.until(() => this.brain.ready(p), 6); const v = this.brain.decide(p);
+      if (v !== 'none') { p.closed = true; a.verdict = v; yield* this.verdict(a, true); return; }
+      if (again || p.manual || !(yield* this.clarify(a))) { yield* this.undecided(a); return; }
+    }
+  }
+  /** Sin veredicto: nada de cocotazo. Se le pide a esa misma persona que cuente qué hizo. @returns true si aclaró */
+  *clarify(a) {
+    const p = a.p; this.calm(a, 'ask'); this.emit('ask', { p }); yield* this.until(() => p.pending || p.manual, p.demo ? 3 : 15);
+    if (p.manual) return p.manual !== 'none'; if (!p.pending) return false;
+    this.queue.restate(p, p.pending); this.brain.study(p); this.emit('card', { p, num: this.num }); this.sound.play('card'); yield 1.6; return true;
+  }
+  calm(a, phase) { const { cam, stage, judge, sound } = this; this.phase = phase; sound.duck(false); stage.setMood('show'); stage.showScreen('name', { name: a.p.name, num: this.num }); judge.wild = 0; judge.needleTo = 0; judge.setFace('neutral'); judge.play('idle', 0.5); judge.talk = 0.6; sound.play('talk'); cam.shot('comment', 2.2, [-0.05, 0.01, -0.05]); a.yawTo = 0.1; a.ch.headTo.set(0, 0); a.ch.lookTo.set(0, 0.1); a.ch.setFace('neutral'); a.ch.play('idle', 0.35); }
+  /** Se va caminando, sin puntos ni castigo. */
+  *undecided(a) {
+    const p = a.p; p.closed = true; this.calm(a, 'none'); this.emit('undecided', { p }); yield 1.5; a.ch.setFace('smile');
+    a.go([new T.Vector3(1.2, 0, 2.7), new T.Vector3(2.4, 0, 9.5)], 1.75); this.cam.shot('wide', 1.5); yield* this.until(() => !a.moving, 7); yield* this.finish(a);
   }
   *judging(a) {
     const { cam, stage, judge, sound } = this;
@@ -80,9 +96,9 @@ export class Director extends EventTarget {
   *scan(d) { let t = 0; while (t < d) { t += this.dt; this.judge.lookTo.set(Math.sin(t * 6) * 0.8, this.phase === 'read' ? -0.6 : -0.2); yield 0; } this.judge.lookTo.set(0, -0.3); }
   par(g) { return this.run(g); }
 
-  // ---------- veredicto: según el comentario (o puro azar si se desactiva en el panel); nunca según el nombre
+  // ---------- veredicto: a.verdict ya viene decidido por el significado de la frase (o por la corrección manual)
   *verdict(a, count) {
-    const { stage, judge, sound } = this; const good = (count ? (this.reads ? decide(a.p.comment, this.rng) : this.rng() < 0.5 ? 'good' : 'bad') : a.verdict) === 'good', v = good ? 'good' : 'bad'; a.verdict = v; this.phase = 'verdict'; this.last = { p: a.p, look: a.look, v }; if (!count) { a.ch.setFace('worried'); }
+    const { stage, judge, sound } = this; const v = a.verdict, good = v === 'good'; this.phase = 'verdict'; this.last = { p: a.p, look: a.look, v }; if (!count) { a.ch.setFace('worried'); }
     judge.play('slam_' + v, 0.16, 1.15); judge.setFace('shout'); judge.lookTo.set(good ? -0.5 : 0.5, -0.8); yield 0.42; sound.play('whoosh'); yield 0.33;
     // 5. ¡golpe al botón!
     stage.hitBtn(v); sound.play('button', good); this.cam.shake(good ? 0.5 : 0.8); judge.wild = 0; judge.needleTo = good ? -0.95 : 0.95; judge.setFace(v); stage.showScreen(v); stage.setMood(v); stage.portalKick[v] = 1; a.tag.set(a.p.name, v);
@@ -124,13 +140,13 @@ export class Director extends EventTarget {
     // el portal se lo traga
     sound.play('gulp'); a.hide(); ch.root.scale.setScalar(1); stage.portalKick.bad = 1.3; stage.tongueTo = 0; stage.lidTo = 1; cam.shake(0.35); fx.burstStars(_v.set(3.0, 1.6, -2.5).clone(), 12, 3, 0.6); yield 0.75; stage.lidTo = 0.45; stage.portalKick.bad = 0.8; fx.burstStars(_v.set(3.0, 1.4, -2.3).clone(), 5, 2.2, 0.5); yield 0.45;
   }
-  *finish(a) { a.hide(); this.reset(); this.cur = null; this.phase = 'next'; this.emit('done'); this.cam.shot('wide', 1.7); this.stage.showScreen('title'); yield 1.1; }
+  *finish(a) { a.hide(); this.reset(); this.cur = null; this.queue.current = null; this.phase = 'next'; this.emit('done'); this.cam.shot('wide', 1.7); this.stage.showScreen('title'); yield 1.1; }
   reset() { const { stage, fx, judge } = this; stage.setMood('show'); stage.laugh = false; stage.doorsTo = 0; stage.tongueTo = 0; stage.lidTo = 0.45; stage.eyeAt = new T.Vector3(0, 1.5, 3); fx.hideGlove(); fx.gSq = 1; judge.wild = 0; judge.needleTo = 0; judge.play('idle', 0.5); judge.setFace('neutral'); this.sound.duck(false); this.cam.track = null; }
 
   *replayTurn() {
     this.replayAsked = false; const L = this.last, a = this.actors.find((x) => x.free); a.dress(L.p, L.look); a.pos.copy(CENTER); a.pos.y = PH; a.yaw = a.yawTo = 0; a.verdict = L.v; a.slot = -1; this.cur = a; this.emit('card', { p: L.p, num: this.num, replay: true }); a.ch.play('idle', 0); this.cam.shot('buttons', 0, [0, -0.08, -0.3]); this.stage.showScreen('think'); yield 0.5; yield* this.verdict(a, false);
   }
-  abort() { this.tasks = []; this.phase = 'next'; if (this.cur) { this.fx.burstStars(_v.copy(this.cur.pos).setY(this.cur.pos.y + 1).clone(), 12, 3, 0.6); this.cur.hide(); this.cur.ch.root.scale.setScalar(1); this.cur = null; } this.reset(); this.emit('done'); this.stage.showScreen('title'); }
+  abort() { this.tasks = []; this.phase = 'next'; if (this.queue.current) { this.queue.current.closed = true; this.queue.current = null; } if (this.cur) { this.fx.burstStars(_v.copy(this.cur.pos).setY(this.cur.pos.y + 1).clone(), 12, 3, 0.6); this.cur.hide(); this.cur.ch.root.scale.setScalar(1); this.cur = null; } this.reset(); this.emit('done'); this.stage.showScreen('title'); }
   // ---------- órdenes del panel
   skip() { if (!this.cur) return false; this.abort(); this.cam.shot('wide', 3); this.run(this.afterSkip()); return true; }
   *afterSkip() { yield 0.5; yield* this.main(); }

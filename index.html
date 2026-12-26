@@ -22,7 +22,7 @@
   <div id="hud" aria-live="polite">
     <section id="card"><header><span id="c-num"></span><b id="c-tag"></b></header><div id="c-body"><strong id="c-name"></strong><p id="c-text"></p></div></section>
     <div id="score"><div class="good"><span>Buenos</span><b id="s-good">0</b></div><div class="bad"><span>Malos</span><b id="s-bad">0</b></div></div>
-    <div id="banner"><b></b><span></span></div>
+    <div id="banner"><em id="b-who"></em><b></b><span id="b-sub"></span></div>
   </div>
   <div id="toast" role="status"></div>
   <button id="gear" aria-label="Abrir panel de control" aria-expanded="false"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button>
@@ -36,8 +36,8 @@
 <aside id="panel" aria-label="Panel de control">
   <div id="p-head"><h2>Panel de control</h2><button id="p-close" aria-label="Cerrar panel">Cerrar</button></div>
   <form id="f-add" autocomplete="off">
-    <label for="i-name">Nombre</label><input id="i-name" maxlength="22" required placeholder="Ej.: Lupita">
-    <label for="i-text">Comentario</label><textarea id="i-text" maxlength="110" rows="2" placeholder="Ej.: Le presté mi cargador a un desconocido"></textarea>
+    <label for="i-name">@usuario</label><input id="i-name" maxlength="30" required autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Ej.: lupita_23">
+    <label for="i-text">Comentario</label><textarea id="i-text" maxlength="300" rows="2" required placeholder="Ej.: Le presté mi cargador a un desconocido"></textarea>
     <button class="main">Añadir participante</button>
   </form>
   <div id="p-acts">
@@ -45,10 +45,23 @@
     <button id="b-replay">Repetir animación</button><button id="b-reset">Reiniciar marcadores</button>
     <button id="b-sound">Silenciar</button><button id="b-full">Pantalla completa</button>
   </div>
-  <label id="l-demo"><input type="checkbox" id="i-demo" checked> <span>Modo demostración <small>Genera participantes ficticios</small></span></label>
-  <label id="l-reads"><input type="checkbox" id="i-reads" checked> <span>El juez lee el comentario <small>Si lo apagas, decide solo el azar</small></span></label>
+  <label id="l-demo"><input type="checkbox" id="i-demo" checked> <span>Modo demostración <small>Usuarios inventados: @demo_…</small></span></label>
+  <h3>TikTok LIVE</h3>
+  <form id="f-live" autocomplete="off">
+    <p id="t-state" role="status"></p>
+    <label for="t-host">Tu @usuario de TikTok</label><input id="t-host" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Ej.: mi_cuenta">
+    <details><summary>Servidor</summary>
+      <label for="t-base">Dirección</label><input id="t-base" type="url" autocapitalize="off" placeholder="https://mi-servidor.onrender.com">
+      <label for="t-key">Clave del panel</label><input id="t-key" type="password" autocomplete="off">
+    </details>
+    <button class="main" id="t-go">Conectar con mi LIVE</button>
+  </form>
+  <h3>Probar regalos</h3>
+  <label for="g-who">Quién lo manda</label><select id="g-who"></select>
+  <div id="g-row"></div>
+  <h3>En juicio: <span id="j-name"></span></h3><p id="j-by"></p><ol id="now"></ol>
   <h3>En la fila <span id="q-n"></span></h3><ol id="q-list"></ol>
-  <p id="p-note">Juego de ficción: el juez reacciona a las palabras del comentario, no a la persona. Si no hay pistas claras, decide el azar.</p>
+  <p id="p-note">Juego de ficción: el juez evalúa la acción contada, no a la persona. Si la frase no es clara, no hay veredicto. Lo que corrijas aquí manda sobre el juez.</p>
 </aside>
 <script type="module" src="js/main.js"></script>
 </body>
