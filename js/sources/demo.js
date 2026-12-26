@@ -1,0 +1,10 @@
+// Fuente de participantes ficticios. Sirve de ejemplo de la interfaz de una fuente: { start(queue), stop() }.
+const NAMES = ['Lupita Rayo', 'Toño Trueno', 'Nina Burbuja', 'Memo Galaxia', 'Caro Turbo', 'Beto Waffle', 'Sofi Cometa', 'Paco Pixel', 'Mila Mango', 'Rulo Rizo', 'Dani Dinamo', 'Coco Boom', 'Vale Vainilla', 'Gus Gofre', 'Tita Tornado', 'Leo Linterna', 'Fer Fósforo', 'Ximena Chispa', 'Nacho Nube', 'Olga Órbita', 'Pepe Pantufla', 'Mar Marea', 'Kike Kiwi', 'Luna Lunares'];
+const LINES = ['Le presté mi cargador a un desconocido', 'Me comí la última rebanada y no dije nada', 'Siempre digo «ya voy llegando» desde la cama', 'Riego las plantas de mi vecina', 'Dejo los trastes «remojando» tres días', 'Le guardo su lugar en la fila a mi abuelita', 'Vi el final de la serie sin mi pareja', 'Adopté un perrito cojito', 'Uso calcetines de distinto color a propósito', 'Le puse piña a la pizza de todos', 'Le doy la mitad de mi torta a mi amigo', 'Contesto los mensajes a los cinco días', 'Aplaudo cuando aterriza el avión', 'Le enseño a mi papá a usar el celular', 'Me duermo en todas las películas', 'Siempre devuelvo el carrito del súper', 'Le echo la culpa al gato', 'Canto fuerte en la regadera a las 6 de la mañana', 'Les pongo nombre a mis plantas', 'Escondo el control remoto para no perder mi canal'];
+export class DemoSource {
+  constructor(keep = 5) { this.keep = keep; this.n = 0; this.bags = [[], []]; }
+  draw(k, src) { const b = this.bags[k]; if (!b.length) b.push(...src.map((v) => [Math.random(), v]).sort((a, c) => a[0] - c[0]).map((v) => v[1])); return b.pop(); }
+  start(queue) { this.stop(); this.queue = queue; this.fn = () => queueMicrotask(() => this.fill()); queue.addEventListener('change', this.fn); this.fill(); }
+  fill() { if (!this.queue || this.busy) return; this.busy = true; while (this.queue.size < this.keep) this.queue.add({ name: this.draw(0, NAMES), comment: this.draw(1, LINES), id: 'demo-' + ++this.n, demo: true }); this.busy = false; }
+  stop() { if (this.queue) { this.queue.removeEventListener('change', this.fn); this.queue = null; } }
+}

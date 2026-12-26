@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>¿Bueno o malo?</title>
+<meta name="claude:search" content="Videojuego 3D vertical en español para directos: participantes ficticios pasan ante un juez robot que decide al azar si son buenos o malos. Portal dorado con corona y confeti, o guante gigante, trampolín y portal con cara de monstruo. Incluye cola de participantes, modo demostración y panel de control.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a3a40">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Bueno o malo">
+<meta name="description" content="Un juego 3D de concurso: el juez robot decide al azar.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icon-192.png">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body data-bytes="5045772">
+<main id="stage" aria-label="Escenario del juego">
+  <canvas id="scene"></canvas>
+  <div id="hud" aria-live="polite">
+    <section id="card"><header><span id="c-num"></span><b id="c-tag"></b></header><div id="c-body"><strong id="c-name"></strong><p id="c-text"></p></div></section>
+    <div id="score"><div class="good"><span>Buenos</span><b id="s-good">0</b></div><div class="bad"><span>Malos</span><b id="s-bad">0</b></div></div>
+    <div id="banner"><b></b><span></span></div>
+  </div>
+  <div id="toast" role="status"></div>
+  <button id="gear" aria-label="Abrir panel de control" aria-expanded="false"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button>
+  <div id="intro">
+    <h1><span>¿Bueno</span><i>o</i><span>malo?</span></h1>
+    <button id="play" disabled>Empezar el show</button>
+    <div id="track"><div id="bar"></div></div>
+    <p id="loadmsg">Montando el plató…</p>
+  </div>
+</main>
+<aside id="panel" aria-label="Panel de control">
+  <div id="p-head"><h2>Panel de control</h2><button id="p-close" aria-label="Cerrar panel">Cerrar</button></div>
+  <form id="f-add" autocomplete="off">
+    <label for="i-name">Nombre</label><input id="i-name" maxlength="22" required placeholder="Ej.: Lupita">
+    <label for="i-text">Comentario</label><textarea id="i-text" maxlength="110" rows="2" placeholder="Ej.: Le presté mi cargador a un desconocido"></textarea>
+    <button class="main">Añadir participante</button>
+  </form>
+  <div id="p-acts">
+    <button id="b-pause">Pausar</button><button id="b-skip">Saltar turno</button>
+    <button id="b-replay">Repetir animación</button><button id="b-reset">Reiniciar marcadores</button>
+    <button id="b-sound">Silenciar</button><button id="b-full">Pantalla completa</button>
+  </div>
+  <label id="l-demo"><input type="checkbox" id="i-demo" checked> <span>Modo demostración <small>Genera participantes ficticios</small></span></label>
+  <h3>En la fila <span id="q-n"></span></h3><ol id="q-list"></ol>
+  <p id="p-note">Juego de ficción: el veredicto es al azar (50/50) y no lee ni evalúa el comentario.</p>
+</aside>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

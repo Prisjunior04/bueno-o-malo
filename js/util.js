@@ -1,0 +1,10 @@
+import { Color } from '../vendor/three.bundle.js';
+export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+export const lerp = (a, b, t) => a + (b - a) * t;
+export const damp = (a, b, k, dt) => lerp(a, b, 1 - Math.exp(-k * dt));
+export const rand = (a = 0, b = 1) => a + Math.random() * (b - a);
+export const pick = (a) => a[Math.floor(Math.random() * a.length)];
+export const smooth = (t) => { t = clamp(t); return t * t * (3 - 2 * t); };
+export const easeOut = (t) => 1 - (1 - clamp(t)) ** 3;
+export const easeOutBack = (t, s = 1.7) => { t = clamp(t) - 1; return 1 + (s + 1) * t ** 3 + s * t ** 2; };
+export const hex = (h) => new Color(h);
