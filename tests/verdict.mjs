@@ -37,5 +37,9 @@ CASES.good.push('Ayudé a que mi primo estudiara', 'Ayudé a que atraparan al la
 if (process.argv[1]?.endsWith('verdict.mjs')) {
   let n = 0, fail = 0; for (const [v, list] of Object.entries(CASES)) for (const c of list) { n++; const r = judgeLocal(c); if (r.v !== v) { fail++; console.log(`FALLA  esperado ${v}, salió ${r.v}: «${c}» (${r.why})`); } }
   const twice = judgeLocal('Le robé a un man'); for (let i = 0; i < 20; i++) if (judgeLocal('Le robé a un man').v !== twice.v) { fail++; console.log('FALLA: no es estable'); }
+  // frases de chat: quedarse en «sin veredicto» es un hueco conocido; dar el veredicto contrario es un fallo
+  const H = JSON.parse((await import('node:fs')).readFileSync(new URL('./humanas.json', import.meta.url))); let ok = 0, all = 0;
+  for (const [v, list] of Object.entries(H)) for (const c of list) { all++; const r = judgeLocal(c).v; if (r === v) ok++; else if (r !== 'none') { fail++; console.log(`FALLA  esperado ${v}, salió ${r}: «${c}»`); } }
+  console.log(`frases de chat: ${ok} de ${all} acertadas`);
   console.log(fail ? `${fail} fallos de ${n}` : `ok  ${n} frases`); process.exit(fail ? 1 : 0);
 }
