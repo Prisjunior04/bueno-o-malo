@@ -62,7 +62,7 @@ const HURT = 'cayera|caiga|caer|caerse|golpeara|golpee|golpear|golpearse|lastima
 const HELPS = 'recuperara|recupere|sanara|sane|mejorara|mejore|comiera|coma|estudiara|estudie|aprendiera|aprenda|levantara|levante|encontrara|encuentre|salvara|salve|ganara|gane|consiguiera|consiga|atraparan|atrapen|capturaran|capturen';
 const CAUSES = set('ayude logre hice provoque deje permiti consegui'), GAINS = rx('peso|el miedo|la pena|la timidez|la berguensa|el bisio');
 const lead = (mid) => new RegExp('^(?:\\S+ ){0,4}?' + mid);
-const caused = (list, inf) => [lead(fon('(?:a |para )?que (no )?(?:(?:se|le|lo|la|les|los|las) |(?:mi|mis|un|una|el|la|su) \\S+ )*(?:' + list + ')(?= |$)').replace(/\(no \)/, '(no )')), inf ? lead('a (no )?(?:' + fon(list) + ')(?= |$)') : null];
+const caused = (list, inf) => [lead(fon('(?:a |para )?que (no )?(?:(?:se|le|lo|la|les|los|las) |(?:mi|mis|un|una|el|la|su) [^ ]+ )*(?:' + list + ')(?= |$)').replace(/\(no \)/, '(no )')), inf ? lead('a (no )?(?:' + fon(list) + ')(?= |$)') : null];
 const HARMS = caused(HURT, true), GOODS = caused(HELPS, false);
 const CRIME = rx('(\\w+ )?(robo|robos|ladron|ladrones|ladrona|ratero|rateros|ratas|maltrato|maltratador|abuso|abusador|acoso|acosador|pelea|estafa|estafador|asalto|atraco|atracador|incendio|secuestro|matoneo|bullying|bulin|fraude|accidente|injusticia)');
 
