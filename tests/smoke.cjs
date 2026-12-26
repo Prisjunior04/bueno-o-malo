@@ -9,6 +9,7 @@ const { chromium } = require('playwright'), assert = require('assert'); const ur
   await p.click('#gear'); await p.fill('#i-name', '<b>Ana</b>'); await p.fill('#i-text', 'Hola <img src=x onerror=alert(1)>'); await p.click('#f-add .main'); r = await run(0.1); assert.equal(r.q[0], '<b>Ana</b>'); assert.equal(await p.locator('#panel img').count(), 0); ok('participante real pasa delante de la demo y el HTML no se interpreta');
   await p.click('#b-pause'); const t0 = await p.evaluate(() => __game.director.cur.pos.x + __game.cam.time); await run(2); assert.equal(t0, await p.evaluate(() => __game.director.cur.pos.x + __game.cam.time)); await p.click('#b-pause'); ok('pausar / continuar');
   await p.click('#b-skip'); r = await run(3.5); assert.equal(r.cur, '<b>Ana</b>'); assert.deepEqual(r.sc, { good: 0, bad: 0 }); ok('saltar turno no puntúa y entra Ana');
+  await p.click('#i-reads');
   for (const [v, rn] of [['good', 0.1], ['bad', 0.9]]) {
     await p.evaluate((x) => (__game.director.rng = () => x), rn); const s0 = (await run(0)).sc[v]; let n = 0; do r = await run(0.25); while (r.ph !== v && n++ < 200); assert.equal(r.sc[v], s0 + 1); const name = r.cur; ok('veredicto ' + v + ' suma 1');
     await run(1); await p.click('#b-replay'); r = await run(2.5); assert.equal(r.cur, name); assert.equal(r.sc[v], s0 + 1); ok('repetir ' + v + ' no vuelve a puntuar'); n = 0; do r = await run(0.25); while (r.cur === name && n++ < 120); assert(r.cur !== name); ok('la salida ' + v + ' termina y entra el siguiente');

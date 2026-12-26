@@ -99,7 +99,7 @@ export class Stage {
     this.beamU = { uK: { value: 0.3 } };
     const m = new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, uniforms: this.beamU,
       vertexShader: 'varying vec3 vN, vV, vC; varying float vY; void main(){ vec4 p = modelViewMatrix * instanceMatrix * vec4(position, 1.); vN = normalize(normalMatrix * mat3(instanceMatrix) * normal); vV = normalize(-p.xyz); vC = instanceColor; vY = -position.y / 15.; gl_Position = projectionMatrix * p; }',
-      fragmentShader: 'uniform float uK; varying vec3 vN, vV, vC; varying float vY; void main(){ float e = pow(abs(dot(normalize(vN), normalize(vV))), 2.2); float a = e * pow(1. - vY, 1.7) * uK; gl_FragColor = vec4(vC * a, 1.); }' });
+      fragmentShader: 'uniform float uK; varying vec3 vN, vV, vC; varying float vY; void main(){ float e = pow(abs(dot(normalize(vN), normalize(vV))), 2.2); float a = e * pow(clamp(1. - vY, 0., 1.), 1.7) * uK; gl_FragColor = vec4(vC * a, 1.); }' });
     this.beams = new T.InstancedMesh(g, m, n); this.beams.instanceColor = new T.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3); this.beams.frustumCulled = false; this.beams.renderOrder = 5; this.scene.add(this.beams); this.mirror.hide.push(this.beams);
     this.inst = [];
     for (const nm of ['lamp_yoke', 'lamp_head']) this.nodes[nm].traverse((o) => { if (o.isMesh) { const im = new T.InstancedMesh(o.geometry, o.material, n); im.userData.head = nm === 'lamp_head'; im.frustumCulled = false; this.inst.push(im); this.scene.add(im); this.mirror.hide.push(im); lamps.forEach((p, i) => im.setMatrixAt(i, _m.makeTranslation(p.x, p.y, p.z))); } });

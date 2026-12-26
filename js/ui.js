@@ -18,6 +18,7 @@ export class UI {
     $('b-reset').onclick = () => { director.resetScore(); this.toast('Marcadores en cero'); };
     $('b-sound').onclick = () => { sound.setOn(!sound.on); $('b-sound').textContent = sound.on ? 'Silenciar' : 'Activar sonido'; $('b-sound').setAttribute('aria-pressed', !sound.on); };
     $('i-demo').onchange = (e) => { if (e.target.checked) demo.start(queue); else { demo.stop(); queue.dropDemo(); } };
+    $('i-reads').onchange = (e) => { director.reads = e.target.checked; };
     $('b-full').onclick = () => this.full(true);
     let tap = 0; box.addEventListener('pointerup', () => { sound.ctx && !st.paused && sound.unlock(); const t = performance.now(); if (B.contains('clean') && t - tap < 380) this.full(false); tap = t; });
     for (const e of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(e, () => { if (!(document.fullscreenElement || document.webkitFullscreenElement) && this.native) { this.native = false; B.remove('clean'); } });

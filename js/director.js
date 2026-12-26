@@ -2,6 +2,7 @@
 import * as T from '../vendor/three.bundle.js';
 import { Character, randomLook } from './character.js';
 import { NameTag } from './fx.js';
+import { decide } from './verdict.js';
 import { clamp, damp, lerp, smooth, easeOut, rand } from './util.js';
 
 const SLOTS = [[-2.62, 1.9], [-2.55, 2.95], [-2.35, 4.0], [-2.15, 5.05]].map(([x, z]) => new T.Vector3(x, 0, z));
@@ -34,7 +35,7 @@ class Actor {
 export class Director extends EventTarget {
   constructor({ gltf, clone, scene, mirror, stage, judge, fx, cam, sound, queue }) {
     super(); Object.assign(this, { stage, judge, fx, cam, sound, queue }); this.actors = Array.from({ length: 7 }, () => new Actor(gltf, clone, scene, mirror)); this.line = []; this.cur = null; this.score = { good: 0, bad: 0 }; this.num = 0; this.dt = 0; this.tasks = []; this.focus = new T.Vector3(0, 0.6, 0);
-    this.last = null; this.phase = 'idle'; this.rng = Math.random; queue.addEventListener('change', () => (this.dirty = true)); this.dirty = true; stage.score = this.score; stage.onTick = () => { if (this.phase === 'think') sound.play('tick', stage.scr.k); };
+    this.last = null; this.phase = 'idle'; this.rng = Math.random; this.reads = true; queue.addEventListener('change', () => (this.dirty = true)); this.dirty = true; stage.score = this.score; stage.onTick = () => { if (this.phase === 'think') sound.play('tick', stage.scr.k); };
   }
   emit(type, detail) { this.dispatchEvent(new CustomEvent(type, { detail })); }
   // ---------- tareas en tiempo de juego (se pueden pausar y cancelar)
@@ -79,9 +80,9 @@ export class Director extends EventTarget {
   *scan(d) { let t = 0; while (t < d) { t += this.dt; this.judge.lookTo.set(Math.sin(t * 6) * 0.8, this.phase === 'read' ? -0.6 : -0.2); yield 0; } this.judge.lookTo.set(0, -0.3); }
   par(g) { return this.run(g); }
 
-  // ---------- veredicto: puro azar 50/50, no depende del nombre ni del comentario
+  // ---------- veredicto: según el comentario (o puro azar si se desactiva en el panel); nunca según el nombre
   *verdict(a, count) {
-    const { stage, judge, sound } = this; const good = count ? this.rng() < 0.5 : a.verdict === 'good', v = good ? 'good' : 'bad'; a.verdict = v; this.phase = 'verdict'; this.last = { p: a.p, look: a.look, v }; if (!count) { a.ch.setFace('worried'); }
+    const { stage, judge, sound } = this; const good = (count ? (this.reads ? decide(a.p.comment, this.rng) : this.rng() < 0.5 ? 'good' : 'bad') : a.verdict) === 'good', v = good ? 'good' : 'bad'; a.verdict = v; this.phase = 'verdict'; this.last = { p: a.p, look: a.look, v }; if (!count) { a.ch.setFace('worried'); }
     judge.play('slam_' + v, 0.16, 1.15); judge.setFace('shout'); judge.lookTo.set(good ? -0.5 : 0.5, -0.8); yield 0.42; sound.play('whoosh'); yield 0.33;
     // 5. ¡golpe al botón!
     stage.hitBtn(v); sound.play('button', good); this.cam.shake(good ? 0.5 : 0.8); judge.wild = 0; judge.needleTo = good ? -0.95 : 0.95; judge.setFace(v); stage.showScreen(v); stage.setMood(v); stage.portalKick[v] = 1; a.tag.set(a.p.name, v);
@@ -129,7 +130,7 @@ export class Director extends EventTarget {
   *replayTurn() {
     this.replayAsked = false; const L = this.last, a = this.actors.find((x) => x.free); a.dress(L.p, L.look); a.pos.copy(CENTER); a.pos.y = PH; a.yaw = a.yawTo = 0; a.verdict = L.v; a.slot = -1; this.cur = a; this.emit('card', { p: L.p, num: this.num, replay: true }); a.ch.play('idle', 0); this.cam.shot('buttons', 0, [0, -0.08, -0.3]); this.stage.showScreen('think'); yield 0.5; yield* this.verdict(a, false);
   }
-  abort() { this.tasks = []; if (this.cur) { this.fx.burstStars(_v.copy(this.cur.pos).setY(this.cur.pos.y + 1).clone(), 12, 3, 0.6); this.cur.hide(); this.cur.ch.root.scale.setScalar(1); this.cur = null; } this.reset(); this.emit('done'); this.stage.showScreen('title'); }
+  abort() { this.tasks = []; this.phase = 'next'; if (this.cur) { this.fx.burstStars(_v.copy(this.cur.pos).setY(this.cur.pos.y + 1).clone(), 12, 3, 0.6); this.cur.hide(); this.cur.ch.root.scale.setScalar(1); this.cur = null; } this.reset(); this.emit('done'); this.stage.showScreen('title'); }
   // ---------- órdenes del panel
   skip() { if (!this.cur) return false; this.abort(); this.cam.shot('wide', 3); this.run(this.afterSkip()); return true; }
   *afterSkip() { yield 0.5; yield* this.main(); }

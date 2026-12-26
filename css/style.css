@@ -60,7 +60,7 @@ body:not(.ready) #intro{background:var(--deep);justify-content:center;padding-bo
 #panel button[aria-pressed=true]{background:var(--ink);color:#fff}
 :focus-visible{outline:3px solid #1f9fa8;outline-offset:2px}
 #p-acts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin:14px 0}
-#l-demo{display:flex;gap:12px;align-items:center;min-height:46px;cursor:pointer}#l-demo input{width:26px;height:26px;accent-color:var(--coral);flex:none}#l-demo small{display:block;font-weight:500;font-size:14px;line-height:1.2}
+#l-demo,#l-reads{display:flex;gap:12px;align-items:center;min-height:46px;cursor:pointer}#panel label input[type=checkbox]{width:26px;height:26px;accent-color:var(--coral);flex:none}#panel label small{display:block;font-weight:500;font-size:14px;line-height:1.2}
 #q-list{list-style:none;padding:0}#q-list li{padding:7px 0;border-top:1px solid rgba(18,70,77,.22);line-height:1.25;font-size:15px;overflow-wrap:anywhere}#q-list b{display:block;font-size:16px}
 #p-note{font-size:14px;line-height:1.35;margin-top:12px}
 @media (max-width:859px){
@@ -70,3 +70,5 @@ body:not(.ready) #intro{background:var(--deep);justify-content:center;padding-bo
 @media (min-width:860px){#panel{width:340px;height:100vh;height:100dvh;flex:none}#p-close{display:none}#gear{display:none!important}body:not(.ready) #panel{visibility:hidden}}
 .clean #panel,.clean #gear{display:none!important}.clean #toast.keep{display:none}
 @media (prefers-reduced-motion:reduce){#card,#score,#toast,#panel,#intro{transition-duration:.01s}}
+/* App de la pantalla de inicio: iOS informa una altura menor que la real y dejaba una franja vacía abajo */
+.app,.app body{height:var(--full)}.app body{align-items:flex-start}.app #stage{height:var(--full)}

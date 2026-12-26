@@ -1,6 +1,6 @@
 # ¿Bueno o malo?
 
-Videojuego 3D vertical (9:16) para directos: un juez robot decide **al azar** el destino cómico de cada participante.
+Videojuego 3D vertical (9:16) para directos: un juez robot lee el comentario de cada participante y decide su destino cómico (si no hay pistas claras, o si se apaga la opción en el panel, decide el azar).
 HTML + CSS + JavaScript con módulos, sin compilación: se publica tal cual en cualquier hosting estático.
 
 ## Estructura
@@ -10,6 +10,7 @@ HTML + CSS + JavaScript con módulos, sin compilación: se publica tal cual en c
 | `js/character.js` · `js/judge.js` | Participantes (cara, ropa, animación) · juez robot |
 | `js/stage.js` · `js/fx.js` | Plató, luces, portales, público · guante, confeti, estrellas |
 | `js/camera.js` · `js/audio.js` · `js/post.js` | Planos · sonido sintetizado · brillo, color y reflejos |
+| `js/verdict.js` | Lectura del comentario: listas de palabras y frases |
 | `js/queue.js` · `js/sources/demo.js` | Cola de participantes · participantes ficticios |
 | `js/ui.js` | Tarjeta, marcadores y panel |
 | `blender/*.py` | Modelos, esqueletos, animaciones y texturas hechos con Blender 5.3 |

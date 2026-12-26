@@ -12,8 +12,8 @@ export class Post {
     const hf = { type: T.HalfFloatType, depthBuffer: false };
     this.main = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples: 4 });
     this.mips = Array.from({ length: this.levels }, () => new T.WebGLRenderTarget(4, 4, hf));
-    this.down = quad(`uniform sampler2D t; uniform vec2 px; uniform float th;
-      void main(){ vec3 c = vec3(0.); for (int i = 0; i < 4; i++) { vec2 o = vec2(i % 2 == 0 ? -1. : 1., i < 2 ? -1. : 1.) * px; vec3 s = min(texture2D(t, vUv + o).rgb, vec3(12.)); c += s * .2; } c += min(texture2D(t, vUv).rgb, vec3(12.)) * .2;
+    this.down = quad(`uniform sampler2D t; uniform vec2 px; uniform float th; vec3 ok(vec3 c){ return (c.r >= 0. && c.g >= 0. && c.b >= 0.) ? min(c, vec3(12.)) : vec3(0.); }
+      void main(){ vec3 c = vec3(0.); for (int i = 0; i < 4; i++) { vec2 o = vec2(i % 2 == 0 ? -1. : 1., i < 2 ? -1. : 1.) * px; vec3 s = ok(texture2D(t, vUv + o).rgb); c += s * .2; } c += ok(texture2D(t, vUv).rgb) * .2;
         if (th > 0.) { float l = max(c.r, max(c.g, c.b)); c *= smoothstep(th * .75, th * 1.5, l); } gl_FragColor = vec4(c, 1.); }`, { t: { value: null }, px: { value: new T.Vector2() }, th: { value: 0 } });
     this.up = quad(`uniform sampler2D t; uniform vec2 px; uniform float k;
       void main(){ vec3 c = texture2D(t, vUv).rgb * 4.; c += (texture2D(t, vUv + vec2(px.x, 0.)).rgb + texture2D(t, vUv - vec2(px.x, 0.)).rgb + texture2D(t, vUv + vec2(0., px.y)).rgb + texture2D(t, vUv - vec2(0., px.y)).rgb) * 2.;

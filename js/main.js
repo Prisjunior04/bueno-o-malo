@@ -38,6 +38,8 @@ async function boot() {
 
   const box = $('#stage'); let W = 0, H = 0;
   const applyQuality = () => { const L = LEVELS[st.level], pr = Math.min(window.devicePixelRatio || 1, L.pr); renderer.setPixelRatio(pr); renderer.setSize(W, H, false); const w = Math.max(2, Math.round(W * pr)), h = Math.max(2, Math.round(H * pr)); post.setSize(w, h); post.bloomOn = L.bloom; stage.FU.uRK.value = L.mirror ? 1 : 0; mirror.rt.setSize(Math.max(2, w >> 2), Math.max(2, h >> 2)); if (stage.key.shadow.mapSize.x !== L.sh) { stage.key.shadow.mapSize.set(L.sh, L.sh); stage.key.shadow.map?.dispose(); stage.key.shadow.map = null; } };
+  const appMode = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  const fit = () => { const on = appMode && innerWidth < 600 && innerHeight > innerWidth, d = document.documentElement; d.classList.toggle('app', on); if (on) d.style.setProperty('--full', Math.max(innerHeight, screen.height) + 'px'); }; fit(); addEventListener('resize', fit);
   const resize = () => { const r = box.getBoundingClientRect(); W = Math.max(2, Math.round(r.width)); H = Math.max(2, Math.round(r.height)); cam.aspect = W / H; applyQuality(); };
   if (params.has('q')) { st.level = Math.min(LEVELS.length - 1, +params.get('q') || 0); st.lock = true; }
   resize(); new ResizeObserver(resize).observe(box);

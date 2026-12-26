@@ -27,7 +27,7 @@ export class Judge {
     this.U.uC.value.lerp(this.col[this.to[8]], k); this.U.uLook.value.lerp(this.lookTo, 1 - Math.exp(-8 * dt));
     this.bulb.value = this.wild > 0.1 ? (Math.sin(this.t * 22) > 0 ? 3 : 0.4) : 1.4; this.bulbC.value.copy(this.U.uC.value).lerp(this.col[1], 0.4);
     const tgt = this.wild > 0 ? Math.sin(this.t * 7.3) * 0.75 * this.wild + Math.sin(this.t * 17) * 0.25 * this.wild : this.needleTo; this.needle = damp(this.needle, tgt, this.wild > 0 ? 18 : 7, dt);
-    this.bones.needle.quaternion.copy(this.nq).multiply(_q.setFromAxisAngle(_z, this.needle * 1.25));
+    this.bones.needle.quaternion.copy(this.nq).multiply(_q.setFromAxisAngle(_z, -this.needle * 1.25));
   }
 }
 const _q = new T.Quaternion(), _z = new T.Vector3(0, 0, 1);

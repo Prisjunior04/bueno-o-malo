@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <title>¿Bueno o malo?</title>
-<meta name="claude:search" content="Videojuego 3D vertical en español para directos: participantes ficticios pasan ante un juez robot que decide al azar si son buenos o malos. Portal dorado con corona y confeti, o guante gigante, trampolín y portal con cara de monstruo. Incluye cola de participantes, modo demostración y panel de control.">
+<meta name="claude:search" content="Videojuego 3D vertical en español para directos: participantes ficticios pasan ante un juez robot que decide si su comentario es bueno o malo. Portal dorado con corona y confeti, o guante gigante, trampolín y portal con cara de monstruo. Incluye cola de participantes, modo demostración y panel de control.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0a3a40">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Bueno o malo">
-<meta name="description" content="Un juego 3D de concurso: el juez robot decide al azar.">
+<meta name="description" content="Un juego 3D de concurso: el juez robot lee tu comentario y decide.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/icon-192.png">
 <link rel="apple-touch-icon" href="assets/icon-192.png">
@@ -46,8 +46,9 @@
     <button id="b-sound">Silenciar</button><button id="b-full">Pantalla completa</button>
   </div>
   <label id="l-demo"><input type="checkbox" id="i-demo" checked> <span>Modo demostración <small>Genera participantes ficticios</small></span></label>
+  <label id="l-reads"><input type="checkbox" id="i-reads" checked> <span>El juez lee el comentario <small>Si lo apagas, decide solo el azar</small></span></label>
   <h3>En la fila <span id="q-n"></span></h3><ol id="q-list"></ol>
-  <p id="p-note">Juego de ficción: el veredicto es al azar (50/50) y no lee ni evalúa el comentario.</p>
+  <p id="p-note">Juego de ficción: el juez reacciona a las palabras del comentario, no a la persona. Si no hay pistas claras, decide el azar.</p>
 </aside>
 <script type="module" src="js/main.js"></script>
 </body>
