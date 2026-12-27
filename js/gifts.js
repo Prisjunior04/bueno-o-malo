@@ -3,11 +3,11 @@
 //   coins: si está, el nombre solo tiene que contener uno de names y costar esas monedas
 //   advance: puestos que adelanta CADA unidad · first: pasa de primero · judge: cambia el juez
 export const GIFTS = {
-  rosa: { icon: '🌹', short: '+1', label: 'Rosa', text: 'Avanza 1 puesto', names: ['rose', 'rosa'], coins: 1, advance: 1 },
-  corazon: { icon: '🫰', short: '+5', label: 'Corazón con los dedos', text: 'Avanza 5 puestos', names: ['finger heart', 'corazon con los dedos'], coins: 5, advance: 5 },
-  rosa10: { icon: '🌹', short: '+10', label: 'Rosa de 10', text: 'Avanza 10 puestos', names: ['rose', 'rosa'], coins: 10, advance: 10 },
-  dona: { icon: '🍩', short: '¡1.º!', cost: 30, label: 'Dona', text: 'Pasa de primero', names: ['doughnut', 'donut', 'dona', 'rosquilla'], first: true },
-  gg: { icon: 'GG', short: 'Juez', label: 'Súper GG', text: 'Cambia el juez', names: ['gg'], coins: 100, judge: true },
+  rosa: { label: 'Rosa', text: 'Avanza 1 puesto', names: ['rose', 'rosa'], coins: 1, advance: 1 },
+  corazon: { label: 'Corazón con los dedos', text: 'Avanza 5 puestos', names: ['finger heart', 'corazon con los dedos'], coins: 5, advance: 5 },
+  rosa10: { label: 'Rosa de 10', text: 'Avanza 10 puestos', names: ['rose', 'rosa'], coins: 10, advance: 10 },
+  dona: { label: 'Dona', text: 'Pasa de primero', names: ['doughnut', 'donut', 'dona', 'rosquilla'], first: true },
+  gg: { label: 'Súper GG', text: 'Cambia el juez', names: ['gg'], coins: 100, judge: true },
 };
 const norm = (s) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
 export class GiftDesk extends EventTarget {
