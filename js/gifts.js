@@ -5,7 +5,7 @@
 export const GIFTS = {
   rosa: { label: 'Rosa', text: 'Avanza 10 puestos', names: ['rose', 'rosa'], advance: 10 },
   dona: { label: 'Dona', text: 'Pasa de primero', names: ['doughnut', 'donut', 'dona', 'rosquilla'], first: true },
-  gg: { label: 'GG de 100', text: 'Cambia el juez', names: ['gg'], coins: 100, judge: true },
+  gg: { label: 'Súper GG', text: 'Cambia el juez', names: ['gg'], coins: 100, judge: true },
 };
 const norm = (s) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
 export class GiftDesk extends EventTarget {
