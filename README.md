@@ -37,7 +37,7 @@ La conexión usa `tiktok-live-connector`, una librería **no oficial**: puede de
 ## Fila
 ```js
 queue.add({ id: 'id-estable', user: 'lupita_23', display: 'Lupita', comment: 'Ayudé a mi abuela' });
-gifts.receive({ id: 'id-estable', user: 'lupita_23', gift: 'Rose', count: 2 });
+gifts.receive({ id: 'id-estable', user: 'lupita_23', gift: 'Rose', coins: 10, count: 2 });
 ```
 
 ## Regenerar los modelos (opcional)
