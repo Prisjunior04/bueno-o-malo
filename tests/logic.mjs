@@ -12,7 +12,7 @@ await t('regalos: avance por unidad, primer puesto, crédito previo y cambio de 
   const { q, b, g } = mk(); for (let i = 0; i < 40; i++) q.add({ id: i, user: 'u' + i, comment: 'Le robé a ' + i });
   assert.match(g.receive({ id: 39, user: 'u39', gift: 'Rose', count: 2 }), /@u39 mandó Rosa x2: del puesto 40 al 20/); assert.match(g.receive({ id: 30, user: 'u30', gift: 'dona' }), /al 1$/); assert.equal(q.list[0].user, 'u30');
   assert.match(g.receive({ id: 'n', user: 'nueva', gift: 'Rosa' }), /comenta qué hiciste/); q.add({ id: 'n', user: 'nueva', comment: 'Ayudé a mi tía' }); assert.equal(q.list.findIndex((p) => p.id === 'n'), 30);
-  assert.match(g.receive({ id: 1, user: 'u1', gift: 'Cap' }), /Juez estricto/); assert.equal(b.mode, 'estricto'); assert.equal(g.receive({ id: 1, user: 'u1', gift: 'Galaxy' }), '@u1 mandó Galaxy');
+  assert.match(g.receive({ id: 1, user: 'u1', gift: 'GG', coins: 100 }), /Juez estricto/); assert.equal(b.mode, 'estricto'); assert.equal(g.receive({ id: 1, user: 'u1', gift: 'Galaxy' }), '@u1 mandó Galaxy');
 });
 await t('el juez cambiado solo inclina casos mixtos', () => { const { q, b } = mk(); const P = (c) => q.add({ user: c, comment: c }), m = P('Le robé plata y se la devolví'), n = P('Hola, soy Juan'), g = P('Ayudé a mi abuela'); const all = () => [m, n, g].map((p) => b.decide(p)); assert.deepEqual(all(), ['none', 'none', 'good']); b.mode = 'estricto'; assert.deepEqual(all(), ['bad', 'none', 'good']); b.mode = 'bonachon'; assert.deepEqual(all(), ['good', 'none', 'good']); });
 await t('respuesta tardía del modelo: no afecta al siguiente ni al que ya salió', async () => {
