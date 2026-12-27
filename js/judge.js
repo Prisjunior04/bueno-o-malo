@@ -15,10 +15,12 @@ export class Judge {
         : k === 'bulb' ? new T.ShaderMaterial({ uniforms: { uK: this.bulb, uC: this.bulbC }, vertexShader: vs, fragmentShader: 'uniform float uK; uniform vec3 uC; varying vec2 vU; varying vec3 vN, vV; void main(){ float f = clamp(dot(normalize(vN), normalize(vV)), 0., 1.); gl_FragColor = vec4(mix(uC, vec3(1.), f * f * .5) * (.3 + f) * uK, 1.); }' })
         : new T.MeshStandardMaterial({ color: hex(MAT[k][0]), roughness: MAT[k][1], metalness: MAT[k][2] || 0, vertexColors: true }); o.material = mats[k];
     });
-    this.nq = this.bones.needle.quaternion.clone(); this.mixer = new T.AnimationMixer(gltf.scene); this.act = {}; for (const c of gltf.animations) this.act[c.name] = this.mixer.clipAction(c); for (const n of ['slam_good', 'slam_bad']) { this.act[n].setLoop(T.LoopOnce, 1); this.act[n].clampWhenFinished = true; }
+    this.robe = mats.robe; this.nq = this.bones.needle.quaternion.clone(); this.mixer = new T.AnimationMixer(gltf.scene); this.act = {}; for (const c of gltf.animations) this.act[c.name] = this.mixer.clipAction(c); for (const n of ['slam_good', 'slam_bad']) { this.act[n].setLoop(T.LoopOnce, 1); this.act[n].clampWhenFinished = true; }
     this.f = F.neutral.slice(); this.to = F.neutral; this.col = [hex('#5ff5e6'), hex('#ffc93c'), hex('#ff7a2a')]; this.t = 0; this.needle = 0; this.needleTo = 0; this.wild = 0; this.blinkT = 2; this.lookTo = new T.Vector2(); this.play('idle', 0); this.talk = 0;
   }
   play(n, fade = 0.3, speed = 1) { const a = this.act[n]; a.timeScale = speed; if (this.cur === a) return; a.reset(); a.enabled = true; a.setEffectiveWeight(1); if (this.cur) a.crossFadeFrom(this.cur, fade, false); a.play(); this.cur = a; }
+  /** Color de la toga según quién decide. */
+  setStyle(mode) { this.robe?.color.copy(hex({ estricto: '#4a2bb0', bonachon: '#1f9e62' }[mode] ?? MAT.robe[0])); }
   setFace(n) { this.to = F[n]; }
   update(dt) {
     this.t += dt; this.mixer.update(dt); const f = this.f, k = 1 - Math.exp(-14 * dt); for (let i = 0; i < 8; i++) f[i] += (this.to[i] - f[i]) * k;

@@ -78,3 +78,12 @@ body:not(.ready) #intro{background:var(--deep);justify-content:center;padding-bo
 @media (prefers-reduced-motion:reduce){#card,#score,#toast,#panel,#intro{transition-duration:.01s}}
 /* App de la pantalla de inicio: iOS informa una altura menor que la real y dejaba una franja vacía abajo */
 .app,.app body{height:var(--full)}.app body{align-items:flex-start}.app #stage{height:var(--full)}
+/* cambio de juez */
+#party{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:5}
+#party::before{content:"";position:absolute;inset:0;animation:lights .45s steps(1) 6 both}
+#party i{position:absolute;top:-4%;width:2.4cqw;height:4cqw;border-radius:.5cqw;animation:fall 2s linear both}
+#party .sign{position:absolute;left:6cqw;right:6cqw;top:24cqh;display:flex;flex-direction:column;gap:1.5cqw;align-items:center;text-align:center;color:#fff;background:var(--purple);border:1.4cqw solid #ffd23f;border-radius:6cqw;padding:4cqw 3cqw;box-shadow:0 0 9cqw #ffd23f;animation:pop 3.8s both}
+#party b{font:400 10cqw/1.05 Bungee;color:#ffd23f}#party strong{font-size:8cqw;line-height:1.1}#party span{font-weight:800;font-size:4.6cqw;overflow-wrap:anywhere}
+@keyframes lights{0%{background:radial-gradient(circle at 15% 10%,rgba(255,210,63,.6),transparent 55%),radial-gradient(circle at 85% 20%,rgba(120,70,255,.55),transparent 55%)}50%{background:radial-gradient(circle at 85% 10%,rgba(255,70,120,.55),transparent 55%),radial-gradient(circle at 15% 25%,rgba(60,230,200,.55),transparent 55%)}100%{background:none}}
+@keyframes fall{to{transform:translateY(110cqh) rotate(720deg)}}
+@keyframes pop{0%{transform:scale(0) rotate(-10deg)}8%{transform:scale(1.12)}13%,88%{transform:scale(1);opacity:1}100%{transform:scale(0);opacity:0}}

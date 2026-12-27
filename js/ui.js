@@ -11,7 +11,7 @@ export class UI {
     director.addEventListener('verdict', ({ detail: { v, score, p } }) => { card.classList.add(v); $('c-tag').textContent = v === 'good' ? '¡Bueno!' : '¡Malo!'; say(p, v, v === 'good' ? '¡Bueno!' : '¡Malo!', v === 'good' ? 'Al portal dorado' : 'Le toca cocotazo'); this.score(score, v); });
     director.addEventListener('ask', ({ detail: { p } }) => { $('c-tag').textContent = 'Sin veredicto'; say(p, 'none', 'Sin veredicto', 'Comenta qué hiciste'); });
     director.addEventListener('undecided', ({ detail: { p } }) => { $('c-tag').textContent = 'Sin veredicto'; say(p, 'none', 'Sin veredicto', 'No suma ni resta'); });
-    gifts.addEventListener('gift', ({ detail }) => { if (this.news.push(detail.text) > 6) this.news.shift(); if (!this.telling) this.tell(); });
+    gifts.addEventListener('gift', ({ detail }) => { if (this.news.push(detail.text) > 6) this.news.shift(); if (!this.telling) this.tell(); if (detail.judge) this.newJudge(detail.judge); });
     director.addEventListener('score', ({ detail }) => this.score(detail)); director.addEventListener('done', () => { card.className = ''; banner.className = ''; layout(); });
     const say = (p, cls, big, small) => { $('b-who').textContent = p.name; banner.querySelector('b').textContent = big; $('b-sub').textContent = small; banner.className = cls; void banner.offsetWidth; banner.classList.add('on'); };
     addEventListener('resize', layout);
@@ -56,6 +56,13 @@ export class UI {
       t.config({ base: $('t-base').value, key: $('t-key').value, host: $('t-host').value }); if (!t.base) { $('f-live').querySelector('details').open = true; return this.toast('Falta la dirección de tu servidor', 3000); }
       try { const s = await t.check(); this.brain.setRemote(s.ia ? (b) => t.post('/api/juzgar', b) : null); if (t.host) t.start(); else this.toast('Escribe tu @usuario de TikTok'); } catch (err) { this.toast(err.message, 3500); }
     };
+  }
+  /** Cambio de juez: luces, confeti, fanfarria, letrero y toga de otro color. Va en una capa aparte: no toca el turno en curso. */
+  newJudge({ mode, title, by }) {
+    this.director.judge.setStyle(mode); this.sound.play('fanfare'); this.director.fx.confettiBurst(); this.party?.remove(); clearTimeout(this.pt);
+    const p = (this.party = el('div')); p.id = 'party'; const sign = el('div'); sign.className = 'sign'; sign.append(el('b', '¡NUEVO JUEZ!'), el('strong', title), el('span', `Lo cambió ${by}`));
+    for (let i = 0; i < 46; i++) { const c = el('i'); c.style.cssText = `left:${Math.random() * 100}%;background:hsl(${(i * 47) % 360} 90% 60%);animation-delay:${Math.random() * 0.8}s;animation-duration:${1.6 + Math.random() * 1.4}s`; p.append(c); }
+    p.append(sign); $('stage').append(p); this.pt = setTimeout(() => p.remove(), 3800);
   }
   tell() { const n = this.news.shift(); this.telling = !!n; if (n) { this.toast(n, 2600); setTimeout(() => this.tell(), 2900); } }
   toast(t, ms = 2200) { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(this.tt); this.tt = setTimeout(() => e.classList.remove('on'), ms); }

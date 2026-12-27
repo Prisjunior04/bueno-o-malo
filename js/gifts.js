@@ -16,8 +16,9 @@ export class GiftDesk extends EventTarget {
   receive({ id, user, gift, count = 1, coins, demo = false }) {
     const name = '@' + String(user ?? '').replace(/^@+/, ''), n0 = norm(gift), g = Object.values(GIFTS).find((x) => x.coins ? +coins === x.coins && x.names.some((w) => ` ${n0.split(/\W+/).join(' ')} `.includes(` ${w} `)) : x.names.includes(n0)); count = Math.max(1, Math.floor(+count) || 1);
     let text = `${name} mandó ${g?.label ?? gift}${count > 1 ? ' x' + count : ''}${!g && coins ? ` (${coins} monedas)` : ''}`;
-    if (g?.judge) text += `: ahora decide el ${this.brain.nextJudge()}`;
+    let judge = null;
+    if (g?.judge) { const title = this.brain.nextJudge(); judge = { mode: this.brain.mode, title, by: name }; text += `: ahora decide el ${title}`; }
     else if (g) { const n = g.first ? 1e6 : g.advance * count, m = this.queue.advance(id, n); if (m) text += m.to < m.from ? `: del puesto ${m.from} al ${m.to}` : `: ya va en el puesto ${m.to}`; else { this.queue.credit(id, n); text += ': comenta qué hiciste y avanzas'; } }
-    if (demo) text += ' (simulado)'; this.dispatchEvent(new CustomEvent('gift', { detail: { text } })); return text;
+    if (demo) text += ' (simulado)'; this.dispatchEvent(new CustomEvent('gift', { detail: { text, judge } })); return text;
   }
 }
