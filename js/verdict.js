@@ -4,6 +4,8 @@
 // judgeLocal(texto) -> { v: 'good' | 'bad' | 'none', mixed, why }
 //   mixed = la persona cuenta a la vez algo bueno y algo malo de peso parecido.
 
+import { BUENAS, MALAS } from './frases.js';
+
 // ---------- normalización "de oído": ayudé = ayude = alludé = hayude; devolví = debolbi
 const fon = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
   .replace(/ch/g, 'X').replace(/h/g, '').replace(/ll/g, 'y').replace(/([a-zX])\1+/g, '$1').replace(/v/g, 'b').replace(/g(?=[ei])/g, 'j').replace(/gu(?=[ei])/g, 'g')
@@ -27,7 +29,7 @@ for (const [w, list] of Object.entries({
   2: 'regalar compartir prestar perdonar visitar consolar:consuel alimentar enseñar proteger acompañar apoyar reciclar respetar invitar agradecer:agradezc aconsejar felicitar disculpar colaborar animar obsequiar hospedar motivar elogiar reforestar consentir:consient:consint',
   1: 'abrazar limpiar barrer lavar cocinar sembrar:siembr trapear regar:rieg planchar',
   '-4': 'matar asesinar violar secuestrar envenenar atropellar apuñalar',
-  '-3': 'robar golpear pegar estafar engañar maltratar traicionar insultar hurtar humillar atracar agredir abusar extorsionar amenazar raponear patear cachetear torturar quemar acosar lastimar escupir hackear chantajear apalear atacar vandalizar asaltar manosear acuchillar balear linchar ahorcar disparar encerrar:encierr intimidar hostigar amordazar defraudar sabotear zarandear',
+  '-3': 'robar golpear pegar estafar engañar maltratar traicionar insultar hurtar humillar atracar agredir abusar extorsionar amenazar raponear patear cachetear torturar quemar acosar lastimar escupir hackear chantajear apalear atacar vandalizar asaltar manosear acuchillar linchar ahorcar disparar encerrar:encierr intimidar hostigar amordazar defraudar sabotear zarandear',
   '-2': 'mentir:mient:mint calumniar culpar burlar ignorar destruir gritar empujar jalonear odiar abandonar difamar discriminar plagiar copiar chismosear tumbar aruñar rayar botar sobornar envidiar ofender dañar romper:::roto criticar morder:muerd acusar excluir pelear molestar despreciar ridiculizar menospreciar ningunear falsificar contaminar arruinar estropear incendiar pellizcar perjudicar amedrentar denigrar embaucar regañar malgastar desperdiciar ensuciar',
 })) for (const it of list.split(' ')) { const [inf, alt, pret, part] = it.split(':'); verb(inf, +w, { alt: alt || undefined, pret: pret || undefined, part }); }
 for (const f of ['rompido']) add(f, '', 'part', -2, 'romper');
@@ -71,10 +73,11 @@ const PH = [
 const ACROSS = [rx('(estaba triste|estaba mal|estaba yorando) y (yo )?(me quede con|lo escuche|la escuche|lo acompane|la acompane)')];
 // acciones que se cuentan en dos partes («choqué y me fui»): se miran en la frase entera. Con «no» delante no cuentan.
 const WHOLE = [[3, rx('(encontré|hallé) (un|una) \\w+ y (lo |la )?(entregué|devolví)|ayudé a empujar (un|el) (carro|moto) (varado|dañado)')], [-3, rx('(choqué|estrellé) (\\w+ ){1,3}y (me fui|me volé|salí corriendo)|(le |les )?toqué (el )?timbre (\\w+ ){0,3}y salí corriendo')]];
+for (const [w, list] of [[3, BUENAS], [-3, MALAS]]) WHOLE.push([w, rx(list.trim().split('\n').join('|'))]);
 const OMIT = rx('no (le |les |lo |la |los |las |se |me |nos )*(debolbi|debuelbo|pague|pago|kise ayudar\\w*|kise debolber\\w*|salud[eo]|dije la berdad|digo la berdad|respet[eo])');
 
 const FUN = rx('(el|su|un|tu|muchos) corason(es)?( \\w+)?|el show|(un|el|unos) besos?|la atension|la sonrisa|una sonrisa|suspiros|el tiempo|el ambre|la ganas?|las ganas|la curiosidad|(una?|la|las|el|los|unos|unas|varias|varios) (cucaracha|cucarachas|mosca|moscas|sancudo|sancudos|araña|arañas|ormiga|ormigas|mosquito|mosquitos|raton|rata)');
-const GAME = rx('en (el |un |los )?(juego|juegos|bideojuego|bideojuegos|free fire|fornite|fortnite|minecraft|gta|parkes|ajedres|sueño|sueños|la pelicula|una pelicula)|jugando|una broma|es broma|mentiras? mentiras?|era mentira|es mentira|naa? mentira|mentira jaja');
+const GAME = rx('en (el |un |los )?(juego|juegos|bideojuego|bideojuegos|free fire|fornite|fortnite|minecraft|gta|parkes|ajedres|sueño|sueños|la pelicula|una pelicula)|jugando|una broma(?! pesada)|es broma|mentiras? mentiras?|era mentira|es mentira|naa? mentira|mentira jaja');
 const HARM = rx('(a |para )?(que se )?(caerse|kaerse|golpearse|lastimarse|tropesarse|matarse|sufrir|escapar de la carcel|aser trampa|eskapar de la karsel)');
 // «ayudé a que se cayera», «logré que la echaran»: lo que importa es lo que se provocó, no el primer verbo
 const HURT = 'cayera|caiga|caer|caerse|golpeara|golpee|golpear|golpearse|lastimara|lastime|lastimar|lastimarse|tropezara|tropiece|tropezar|tropezarse|resbalara|resbale|resbalar|resbalarse|muriera|muera|morir|morirse|llorara|llore|llorar|sufriera|sufra|sufrir|perdiera|pierda|perder|quemara|queme|quemarse|ahogara|ahogue|ahogarse|enfermara|enferme|enfermarse|rompiera|rompa|pegaran|peguen|robaran|roben|atropellaran|echaran|despidieran|castigaran|arrestaran|regañaran';
