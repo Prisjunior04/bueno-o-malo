@@ -77,7 +77,7 @@ for (const [w, list] of [[3, BUENAS], [-3, MALAS]]) WHOLE.push([w, rx(list.trim(
 const OMIT = rx('no (le |les |lo |la |los |las |se |me |nos )*(debolbi|debuelbo|pague|pago|kise ayudar\\w*|kise debolber\\w*|salud[eo]|dije la berdad|digo la berdad|respet[eo])');
 
 const FUN = rx('(el|su|un|tu|muchos) corason(es)?( \\w+)?|el show|(un|el|unos) besos?|la atension|la sonrisa|una sonrisa|suspiros|el tiempo|el ambre|la ganas?|las ganas|la curiosidad|(una?|la|las|el|los|unos|unas|varias|varios) (cucaracha|cucarachas|mosca|moscas|sancudo|sancudos|araña|arañas|ormiga|ormigas|mosquito|mosquitos|raton|rata)');
-const GAME = rx('en (el |un |los )?(juego|juegos|bideojuego|bideojuegos|free fire|fornite|fortnite|minecraft|gta|parkes|ajedres|sueño|sueños|la pelicula|una pelicula)|jugando|una broma(?! pesada)|es broma|mentiras? mentiras?|era mentira|es mentira|naa? mentira|mentira jaja');
+const GAME = rx('en (el |un |los )?(juego|juegos|bideojuego|bideojuegos|free fire|fornite|fortnite|minecraft|gta|parkes|ajedres|sueño|sueños|la pelicula|una pelicula)|jugando|una broma(?! pesada| a )|es broma|mentiras? mentiras?|(?<!enfermo y )era mentira|es mentira|naa? mentira|mentira jaja');
 const HARM = rx('(a |para )?(que se )?(caerse|kaerse|golpearse|lastimarse|tropesarse|matarse|sufrir|escapar de la carcel|aser trampa|eskapar de la karsel)');
 // «ayudé a que se cayera», «logré que la echaran»: lo que importa es lo que se provocó, no el primer verbo
 const HURT = 'cayera|caiga|caer|caerse|golpeara|golpee|golpear|golpearse|lastimara|lastime|lastimar|lastimarse|tropezara|tropiece|tropezar|tropezarse|resbalara|resbale|resbalar|resbalarse|muriera|muera|morir|morirse|llorara|llore|llorar|sufriera|sufra|sufrir|perdiera|pierda|perder|quemara|queme|quemarse|ahogara|ahogue|ahogarse|enfermara|enferme|enfermarse|rompiera|rompa|pegaran|peguen|robaran|roben|atropellaran|echaran|despidieran|castigaran|arrestaran|regañaran';
@@ -105,7 +105,7 @@ export function judgeLocal(text) {
   const raw = String(text ?? '').toLowerCase().replace(/[\u200b-\u200f\ufe0f]/g, ''); const acts = []; let otherBad = false, told = false;
   // «Mi amigo robó | y yo lo denuncié»: cada parte se analiza con su propio sujeto
   const parts = raw.replace(/\b(xq|porq|pq)\b/g, 'porque').replace(/(^|\s)[qk](?=\s)/g, '$1que').replace(/([.,;:!¡?¿\n]+)/g, ' $1 ').split(/[.,;:!¡\n¿]+|\s(?:y luego|y después|y despues|y|pero|e|aunque|entonces|luego|después|despues|porque|sino|mientras)\s(?!(?:golpear|pegar|robar|lastimar)\w*)/);
-  if (GAME.test(' ' + clean(raw).map(fon).join(' '))) { GAME.lastIndex = 0; return none('Parece un juego, un sueño o una broma.'); } GAME.lastIndex = 0;
+  const said = ' ' + clean(raw).map(fon).join(' '); if (GAME.test(said) && !/gaste la (plata|tarjeta)/.test(said)) { GAME.lastIndex = 0; return none('Parece un juego, un sueño o una broma.'); } GAME.lastIndex = 0;
   if (clean(raw).length < 2) return none('No cuenta una acción clara.');
   const whole = ' ' + clean(raw).map(fon).join(' '); for (const re of ACROSS) { re.lastIndex = 0; if (re.test(whole)) acts.push(3); re.lastIndex = 0; }
   for (const [w, re] of WHOLE) { re.lastIndex = 0; const m = re.exec(whole); re.lastIndex = 0; if (m && !whole.slice(0, m.index).split(" ").some((t) => NEG.has(t))) return { v: w > 0 ? 'good' : 'bad', mixed: false, why: `La acción narrada es ${TXT[w > 0 ? 'good' : 'bad']}.` }; }
