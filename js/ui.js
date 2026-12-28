@@ -32,6 +32,8 @@ export class UI {
     // corrección manual: vale para quien está en juicio y para la fila, siempre antes de la animación
     $('panel').addEventListener('click', (e) => { const b = e.target.closest('[data-fix]'); if (!b) return; const p = [queue.current, ...queue.list].find((x) => x?.id === b.dataset.id); this.toast(p && brain.correct(p, p.manual === b.dataset.fix ? null : b.dataset.fix) ? `${p.name}: ${p.manual ? LABEL[p.manual] : 'decide el juez'}` : 'Ya hubo veredicto'); });
     // regalos simulados
+    // cuadro de regalos siempre a la vista, para que el público sepa qué hace cada uno
+    const menu = el('ul'); menu.id = 'menu'; menu.append(...Object.values(GIFTS).map((g) => { const li = el('li'); const k = Object.keys(GIFTS).find((n) => GIFTS[n] === g), i = el('i', k === 'dona' ? g.icon : ''); if (k !== 'dona') i.append(el('img', '', { src: `assets/gifts/${k}.png`, alt: '' })); li.append(i, el('b', g.short), el('small', `${g.coins ?? g.cost}`)); return li; })); $('stage').append(menu);
     $('g-row').append(...Object.entries(GIFTS).map(([k, g]) => { const b = el('button', g.label); b.append(el('small', g.text)); b.onclick = () => { const p = [...queue.list].find((x) => x.id === $('g-who').value); if (!p) return this.toast('No hay nadie en la fila'); gifts.receive({ id: p.id, user: p.user, gift: g.names[0], coins: g.coins, demo: true }); }; return b; }));
     document.addEventListener('visibilitychange', () => { if (!document.hidden && st.running) { this.wake(); if (sound.ctx && !st.paused) sound.ctx.resume(); } });
   }
