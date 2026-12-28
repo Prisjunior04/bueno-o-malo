@@ -94,3 +94,4 @@ body:not(.ready) #intro{background:var(--deep);justify-content:center;padding-bo
 #menu i{grid-row:span 2;font-style:normal;font-size:5.4cqw;line-height:1;text-align:center;font-weight:800;color:#ffd23f}
 #menu b{font-size:4.4cqw;line-height:1}#menu small{font-size:2.8cqw;line-height:1.1;opacity:.85}#menu small::before{content:"🪙 "}
 #menu img{width:7cqw;height:7cqw;object-fit:contain;border-radius:1.4cqw;display:block}
+#menu{padding:1cqw 1.4cqw;gap:.8cqw;border-radius:2cqw}#menu li{grid-template-columns:4.8cqw auto;column-gap:1cqw}#menu img{width:4.8cqw;height:4.8cqw}#menu i{font-size:3.8cqw}#menu b{font-size:3.1cqw}#menu small{font-size:2.2cqw}
