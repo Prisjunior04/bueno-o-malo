@@ -87,3 +87,4 @@ body:not(.ready) #intro{background:var(--deep);justify-content:center;padding-bo
 @keyframes lights{0%{background:radial-gradient(circle at 15% 10%,rgba(255,210,63,.6),transparent 55%),radial-gradient(circle at 85% 20%,rgba(120,70,255,.55),transparent 55%)}50%{background:radial-gradient(circle at 85% 10%,rgba(255,70,120,.55),transparent 55%),radial-gradient(circle at 15% 25%,rgba(60,230,200,.55),transparent 55%)}100%{background:none}}
 @keyframes fall{to{transform:translateY(110cqh) rotate(720deg)}}
 @keyframes pop{0%{transform:scale(0) rotate(-10deg)}8%{transform:scale(1.12)}13%,88%{transform:scale(1);opacity:1}100%{transform:scale(0);opacity:0}}
+#t-state.error{font-weight:800;color:#b3261e}#panel button:disabled{opacity:.65}

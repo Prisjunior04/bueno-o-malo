@@ -51,10 +51,21 @@ export class UI {
     $('t-host').value = t.host; $('t-base').value = t.base; $('t-key').value = t.key;
     const show = () => { const on = t.state !== 'apagado'; $('t-state').textContent = t.state === 'conectado' ? `Conectado al LIVE de @${t.host}` : (T[t.state] ?? t.state) + (t.detail ? ` (${t.detail})` : ''); $('t-state').className = t.state; $('t-go').textContent = on ? 'Desconectar' : 'Conectar con mi LIVE'; if (t.state === 'conectado' && $('i-demo').checked) $('i-demo').click(); };
     t.addEventListener('state', show); show();
+    // Cada toque se ve: el botón cambia al instante y los errores quedan escritos (el aviso flotante lo tapa el panel).
+    const go = $('t-go'), fail = (m) => { $('t-state').textContent = m; $('t-state').className = 'error'; $('t-state').scrollIntoView({ block: 'center', behavior: 'smooth' }); };
+    $('f-live').noValidate = true;
     $('f-live').onsubmit = async (e) => {
       e.preventDefault(); if (t.state !== 'apagado') { t.stop(); this.brain.setRemote(null); return; }
-      t.config({ base: $('t-base').value, key: $('t-key').value, host: $('t-host').value }); if (!t.base) { $('f-live').querySelector('details').open = true; return this.toast('Falta la dirección de tu servidor', 3000); }
-      try { const s = await t.check(); this.brain.setRemote(s.ia ? (b) => t.post('/api/juzgar', b) : null); if (t.host) t.start(); else this.toast('Escribe tu @usuario de TikTok'); } catch (err) { this.toast(err.message, 3500); }
+      let base = $('t-base').value.trim() || (location.hostname.endsWith('github.io') ? '' : location.origin);
+      if (base && !/^https?:\/\//i.test(base)) base = 'https://' + base;
+      $('t-base').value = base; document.activeElement?.blur();
+      t.config({ base, key: $('t-key').value, host: $('t-host').value });
+      if (!t.base) { $('f-live').querySelector('details').open = true; return fail('Falta la dirección de tu servidor.'); }
+      if (!t.host) return fail('Escribe tu @usuario de TikTok.');
+      if (!t.key) { $('f-live').querySelector('details').open = true; return fail('Falta la clave del panel.'); }
+      go.disabled = true; go.textContent = 'Conectando… espera'; $('t-state').textContent = 'Despertando el servidor. Puede tardar 1 minuto.';
+      try { const s = await t.check(); this.brain.setRemote(s.ia ? (b) => t.post('/api/juzgar', b) : null); go.disabled = false; t.start(); $('t-state').scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+      catch (err) { go.disabled = false; go.textContent = 'Conectar con mi LIVE'; fail(err.message); }
     };
   }
   /** Cambio de juez: luces, confeti, fanfarria, letrero y toga de otro color. Va en una capa aparte: no toca el turno en curso. */

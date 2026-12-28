@@ -11,7 +11,7 @@ export class TikTokSource extends EventTarget {
   set(state, detail = '') { this.state = state; this.detail = detail; this.dispatchEvent(new Event('state')); }
   async post(path, body) { const r = await fetch(this.base + path, { method: 'POST', headers: { 'content-type': 'application/json', 'x-clave': this.key }, body: JSON.stringify(body) }); if (!r.ok) throw new Error('servidor ' + r.status); return r.json(); }
   /** @returns {{ia:boolean}} o lanza un error legible */
-  async check() { let r; try { r = await fetch(this.base + '/api/estado', { headers: { 'x-clave': this.key } }); } catch { throw new Error('No se pudo llegar al servidor'); } if (r.status === 401) throw new Error('La clave no es correcta'); if (!r.ok) throw new Error('El servidor respondió ' + r.status); return r.json(); }
+  async check() { let r; try { r = await fetch(this.base + '/api/estado', { headers: { 'x-clave': this.key }, signal: AbortSignal.timeout?.(75000) }); } catch { throw new Error('No se pudo llegar al servidor'); } if (r.status === 401) throw new Error('La clave no es correcta'); if (!r.ok) throw new Error('El servidor respondió ' + r.status); return r.json(); }
   start() {
     this.stop(); this.set('conectando'); const es = (this.es = new EventSource(`${this.base}/api/live?usuario=${encodeURIComponent(this.host)}&clave=${encodeURIComponent(this.key)}`)), on = (n, fn) => es.addEventListener(n, (e) => { if (this.es === es) fn(JSON.parse(e.data)); });
     on('estado', (d) => this.set(d.estado, d.detalle));
