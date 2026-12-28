@@ -74,9 +74,10 @@ export class UI {
     };
   }
   /** Cambio de juez: luces, confeti, fanfarria, letrero y toga de otro color. Va en una capa aparte: no toca el turno en curso. */
-  newJudge({ mode, title, by }) {
+  newJudge({ mode, title, by, photo }) {
     this.director.judge.setStyle(mode); this.sound.play('fanfare'); this.director.fx.confettiBurst(); this.party?.remove(); clearTimeout(this.pt);
-    const p = (this.party = el('div')); p.id = 'party'; const sign = el('div'); sign.className = 'sign'; sign.append(el('b', '¡NUEVO JUEZ!'), el('strong', title), el('span', `Lo cambió ${by}`));
+    const p = (this.party = el('div')); p.id = 'party'; const sign = el('div'); sign.className = 'sign'; const who = el('span'); who.className = 'who'; who.textContent = (by.replace('@', '')[0] ?? '?').toUpperCase(); if (photo) { const i = el('img', '', { alt: '', referrerPolicy: 'no-referrer', src: photo }); i.onerror = () => i.remove(); who.append(i); }
+    sign.append(who, el('b', '¡NUEVO JUEZ!'), el('strong', title), el('span', `Lo cambió ${by}`));
     for (let i = 0; i < 46; i++) { const c = el('i'); c.style.cssText = `left:${Math.random() * 100}%;background:hsl(${(i * 47) % 360} 90% 60%);animation-delay:${Math.random() * 0.8}s;animation-duration:${1.6 + Math.random() * 1.4}s`; p.append(c); }
     p.append(sign); $('stage').append(p); this.pt = setTimeout(() => p.remove(), 3800);
   }

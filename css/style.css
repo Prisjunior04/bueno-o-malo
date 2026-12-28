@@ -100,3 +100,4 @@ body:not(.ready) #intro{background:var(--deep);justify-content:center;padding-bo
 #c-face img,#b-face img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 #c-face{float:left;width:13cqw;height:13cqw;font-size:6cqw;margin:0 2.4cqw 1cqw 0}
 #b-face{width:22cqw;height:22cqw;font-size:10cqw;margin:-12cqw auto 1cqw}
+#party .who{position:relative;display:flex;align-items:center;justify-content:center;width:22cqw;height:22cqw;border-radius:50%;background:#0f7f86;border:1cqw solid #fff;overflow:hidden;font-size:10cqw}#party .who img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
