@@ -7,6 +7,7 @@ export class Brain extends EventTarget {
   constructor(queue) {
     super(); this.queue = queue; this.mode = 'justo'; this.remote = null; this.timeout = 9000;
     queue.better = (p, text) => { const a = judgeLocal(p.comment).v, b = judgeLocal(text).v; return a === 'none' && b !== 'none'; };   // quien solo saludó puede contar después su acción
+    queue.worse = (p, text) => judgeLocal(p.comment).v !== 'none' && judgeLocal(text).v === 'none';   // en la fila vale lo último que dijo, salvo que borre una acción
     queue.addEventListener('change', () => { queue.peek(8).forEach((p, i) => this.study(p, i < 3)); });
   }
   /** remote: async ({ id, texto }) => ({ id, resultado, mixto, razon }) */
