@@ -15,7 +15,7 @@ export class TikTokSource extends EventTarget {
   start() {
     this.stop(); this.set('conectando'); const es = (this.es = new EventSource(`${this.base}/api/live?usuario=${encodeURIComponent(this.host)}&clave=${encodeURIComponent(this.key)}`)), on = (n, fn) => es.addEventListener(n, (e) => { if (this.es === es) fn(JSON.parse(e.data)); });
     on('estado', (d) => this.set(d.estado, d.detalle));
-    on('comentario', (d) => { if ((d.texto.match(/\p{L}+/gu) ?? []).length < 2) return; this.queue.add({ id: 'tiktok:' + d.id, user: d.usuario, display: d.nombre, comment: d.texto }); });   // un emoji o una palabra suelta no ocupan puesto
+    on('comentario', (d) => { if ((d.texto.match(/\p{L}+/gu) ?? []).length < 2) return; this.queue.add({ id: 'tiktok:' + d.id, user: d.usuario, display: d.nombre, comment: d.texto, photo: d.foto }); });   // un emoji o una palabra suelta no ocupan puesto
     on('regalo', (d) => this.gifts.receive({ id: 'tiktok:' + d.id, user: d.usuario, gift: d.regalo, count: d.cantidad, coins: d.monedas }));
     es.onerror = () => { if (this.es !== es) return; this.set('conectando', 'Se cortó la conexión con el servidor; reintentando'); if (es.readyState === EventSource.CLOSED) this.retry = setTimeout(() => this.start(), 5000); };
   }

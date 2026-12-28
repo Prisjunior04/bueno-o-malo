@@ -7,13 +7,16 @@ export class UI {
   constructor({ director, queue, demo, sound, st, box, brain, gifts, tiktok }) {
     Object.assign(this, { director, queue, demo, sound, st, box, brain, gifts, tiktok, news: [] }); const B = document.body.classList, card = $('card'), banner = $('banner');
     const layout = () => { $('score').style.transform = card.classList.contains('on') ? `translateY(${card.offsetHeight + box.clientWidth * 0.03}px)` : ''; };
-    director.addEventListener('card', ({ detail: { p, num, replay } }) => { card.className = 'on'; $('c-num').textContent = `${p.demo ? 'Demo' : 'Participante'} n.º ${num}`; $('c-tag').textContent = replay ? 'Repetición' : JUDGES[p.judge]?.name ?? 'En juicio'; banner.className = ''; $('c-name').textContent = p.name; $('c-text').textContent = `«${p.comment}»`; layout(); });
+    // foto de perfil (o la inicial, si no hay) en la tarjeta y en el letrero del veredicto
+    const face = (id, box) => { const f = el('span'); f.id = id; box.prepend(f); return (p) => { f.textContent = (p.user[0] ?? '?').toUpperCase(); if (p.photo) { const i = el('img', '', { alt: '', referrerPolicy: 'no-referrer', src: p.photo }); i.onerror = () => i.remove(); f.append(i); } }; };
+    const cardFace = face('c-face', $('c-body')), bannerFace = face('b-face', banner);
+    director.addEventListener('card', ({ detail: { p, num, replay } }) => { card.className = 'on'; $('c-num').textContent = `${p.demo ? 'Demo' : 'Participante'} n.º ${num}`; $('c-tag').textContent = replay ? 'Repetición' : JUDGES[p.judge]?.name ?? 'En juicio'; banner.className = ''; cardFace(p); $('c-name').textContent = p.name; $('c-text').textContent = `«${p.comment}»`; layout(); });
     director.addEventListener('verdict', ({ detail: { v, score, p } }) => { card.classList.add(v); $('c-tag').textContent = v === 'good' ? '¡Bueno!' : '¡Malo!'; say(p, v, v === 'good' ? '¡Bueno!' : '¡Malo!', v === 'good' ? 'Al portal dorado' : 'Le toca cocotazo'); this.score(score, v); });
     director.addEventListener('ask', ({ detail: { p } }) => { $('c-tag').textContent = 'Sin veredicto'; say(p, 'none', 'Sin veredicto', 'Comenta qué hiciste'); });
     director.addEventListener('undecided', ({ detail: { p } }) => { $('c-tag').textContent = 'Sin veredicto'; say(p, 'none', 'Sin veredicto', 'No suma ni resta'); });
     gifts.addEventListener('gift', ({ detail }) => { if (this.news.push(detail.text) > 6) this.news.shift(); if (!this.telling) this.tell(); if (detail.judge) this.newJudge(detail.judge); });
     director.addEventListener('score', ({ detail }) => this.score(detail)); director.addEventListener('done', () => { card.className = ''; banner.className = ''; layout(); });
-    const say = (p, cls, big, small) => { $('b-who').textContent = p.name; banner.querySelector('b').textContent = big; $('b-sub').textContent = small; banner.className = cls; void banner.offsetWidth; banner.classList.add('on'); };
+    const say = (p, cls, big, small) => { bannerFace(p); $('b-who').textContent = p.name; banner.querySelector('b').textContent = big; $('b-sub').textContent = small; banner.className = cls; void banner.offsetWidth; banner.classList.add('on'); };
     addEventListener('resize', layout);
     // --- panel
     const open = (v) => { B.toggle('open', v); $('gear').setAttribute('aria-expanded', v); }; $('gear').onclick = () => open(true); $('p-close').onclick = () => open(false);

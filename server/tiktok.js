@@ -9,7 +9,8 @@ export async function conectarTikTok(host, on) {
 }
 // displayId es el @usuario; id es el identificador numérico que no cambia aunque la persona cambie de @.
 const persona = (u) => (u?.id && u.id !== '0' && u.displayId ? { id: String(u.id), usuario: u.displayId, nombre: u.nickname ?? '' } : null);
-export function leerComentario(d) { const p = persona(d?.user); return p && d.content ? { msg: d.common?.msgId, ...p, texto: d.content } : null; }
+export function leerComentario(d) { const p = persona(d?.user); return p && d.content ? { msg: d.common?.msgId, ...p, texto: d.content, ...foto(d.user) } : null; }
+const foto = (u) => (u?.avatarThumb?.urlList?.[0] ? { foto: u.avatarThumb.urlList[0] } : {});
 /** Los regalos en racha (tipo 1) avisan muchas veces; solo cuenta el aviso final, que trae el total. */
 export function leerRegalo(d) { const p = persona(d?.user); if (!p || (d.gift?.type === 1 && !d.repeatEnd)) return null; return { msg: d.common?.msgId, ...p, regalo: d.gift?.name || 'regalo ' + d.giftId, cantidad: Math.max(1, d.repeatCount || 1), monedas: d.gift?.diamondCount || 0 }; }
 

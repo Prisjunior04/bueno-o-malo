@@ -9,14 +9,14 @@ export class ParticipantQueue extends EventTarget {
    * @param id      identificador estable de la persona; si falta se usa el @usuario
    * @returns el participante (nuevo o el que ya existía), o null si no se pudo añadir
    */
-  add({ id, user, display = '', comment, demo = false }) {
+  add({ id, user, display = '', comment, demo = false, photo = '' }) {
     user = cut(clean(user).replace(/^@+/, ''), 30); comment = cut(clean(comment), 300); if (!user || !comment) return null; id = String(id ?? 'local:' + user.toLowerCase());
     // ya está en la plataforma: su nuevo comentario solo sirve como aclaración, y solo antes del veredicto
     if (this.current?.id === id) { if (this.current.closed) return null; if (comment.split(/\s+/).length > 2 || this.better?.(this.current, comment)) this.current.pending = comment; return this.current; }
     const old = this.list.find((p) => p.id === id);
-    if (old) { old.user = user; old.name = '@' + user; if (display) old.display = clean(display); if (!old.manual && comment !== old.comment && this.better?.(old, comment)) this.restate(old, comment); this.changed(); return old; }
+    if (old) { if (photo) old.photo = photo; old.user = user; old.name = '@' + user; if (display) old.display = clean(display); if (!old.manual && comment !== old.comment && this.better?.(old, comment)) this.restate(old, comment); this.changed(); return old; }
     if (!demo && this.realCount >= this.max) return null;
-    const p = { id, user, name: '@' + user, display: clean(display), comment, demo, rev: 1, ruling: null, manual: null, pending: null, closed: false, look: null };
+    const p = { id, user, photo, name: '@' + user, display: clean(display), comment, demo, rev: 1, ruling: null, manual: null, pending: null, closed: false, look: null };
     // las personas reales pasan por delante de los participantes ficticios
     const i = demo ? this.list.length : this.list.findIndex((q) => q.demo); this.list.splice(i < 0 ? this.list.length : i, 0, p);
     const c = this.credits.get(id); if (c) { this.credits.delete(id); this.advance(id, c); } else this.changed();
