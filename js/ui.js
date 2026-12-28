@@ -14,7 +14,7 @@ export class UI {
     director.addEventListener('verdict', ({ detail: { v, score, p } }) => { card.classList.add(v); $('c-tag').textContent = v === 'good' ? '¡Bueno!' : '¡Malo!'; say(p, v, v === 'good' ? '¡Bueno!' : '¡Malo!', v === 'good' ? 'Al portal dorado' : 'Le toca cocotazo'); this.score(score, v); });
     director.addEventListener('ask', ({ detail: { p } }) => { $('c-tag').textContent = 'Sin veredicto'; say(p, 'none', 'Sin veredicto', 'Comenta qué hiciste'); });
     director.addEventListener('undecided', ({ detail: { p } }) => { $('c-tag').textContent = 'Sin veredicto'; say(p, 'none', 'Sin veredicto', 'No suma ni resta'); });
-    gifts.addEventListener('gift', ({ detail }) => { if (this.news.push(detail.text) > 6) this.news.shift(); if (!this.telling) this.tell(); if (detail.judge) this.newJudge(detail.judge); });
+    gifts.addEventListener('gift', ({ detail }) => { if (this.news.push(`¡Gracias! 🙏 ${detail.text}`) > 6) this.news.shift(); if (!this.telling) this.tell(); if (detail.judge) this.newJudge(detail.judge); });
     director.addEventListener('score', ({ detail }) => this.score(detail)); director.addEventListener('done', () => { card.className = ''; banner.className = ''; layout(); });
     const say = (p, cls, big, small) => { bannerFace(p); $('b-who').textContent = p.name; banner.querySelector('b').textContent = big; $('b-sub').textContent = small; banner.className = cls; void banner.offsetWidth; banner.classList.add('on'); };
     addEventListener('resize', layout);
@@ -77,7 +77,7 @@ export class UI {
   newJudge({ mode, title, by, photo }) {
     this.director.judge.setStyle(mode); this.sound.play('fanfare'); this.director.fx.confettiBurst(); this.party?.remove(); clearTimeout(this.pt);
     const p = (this.party = el('div')); p.id = 'party'; const sign = el('div'); sign.className = 'sign'; const who = el('span'); who.className = 'who'; who.textContent = (by.replace('@', '')[0] ?? '?').toUpperCase(); if (photo) { const i = el('img', '', { alt: '', referrerPolicy: 'no-referrer', src: photo }); i.onerror = () => i.remove(); who.append(i); }
-    sign.append(who, el('b', '¡NUEVO JUEZ!'), el('strong', title), el('span', `Lo cambió ${by}`));
+    sign.append(who, el('b', '¡NUEVO JUEZ!'), el('strong', title), el('span', `¡Gracias, ${by}!`));
     for (let i = 0; i < 46; i++) { const c = el('i'); c.style.cssText = `left:${Math.random() * 100}%;background:hsl(${(i * 47) % 360} 90% 60%);animation-delay:${Math.random() * 0.8}s;animation-duration:${1.6 + Math.random() * 1.4}s`; p.append(c); }
     p.append(sign); $('stage').append(p); this.pt = setTimeout(() => p.remove(), 3800);
   }
