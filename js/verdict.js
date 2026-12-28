@@ -4,7 +4,8 @@
 // judgeLocal(texto) -> { v: 'good' | 'bad' | 'none', mixed, why }
 //   mixed = la persona cuenta a la vez algo bueno y algo malo de peso parecido.
 
-import { BUENAS, MALAS } from './frases.js';
+import { BUENAS, MALAS, PLANES_BUENOS, PLANES_MALOS } from './frases.js';
+let PLANES;
 
 // ---------- normalización "de oído": ayudé = ayude = alludé = hayude; devolví = debolbi
 const fon = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
@@ -178,6 +179,10 @@ export function judgeLocal(text) {
   }
   if (told && otherBad) acts.push(3);             // denunció algo malo que hizo otra persona
   const G = acts.filter((x) => x > 0).reduce((s, x) => s + x, 0), B = -acts.filter((x) => x < 0).reduce((s, x) => s + x, 0);
+  if (!G && !B) {
+    PLANES ??= [['good', PLANES_BUENOS], ['bad', PLANES_MALOS]].map(([v, l]) => [v, rx(l.trim().split('\n').join('|'))]);
+    for (const [v, re] of PLANES) { re.lastIndex = 0; const m = re.exec(whole); re.lastIndex = 0; if (m && !whole.slice(0, m.index).split(' ').some((t) => NEG.has(t))) return { v, mixed: false, why: `La acción narrada es ${TXT[v]}.` }; }
+  }
   if (!G && !B) return none(otherBad ? 'Cuenta lo que hizo otra persona, no lo que hizo quien escribe.' : 'No cuenta una acción clara.');
   if (G && B && Math.abs(G - B) < 2) return { v: 'none', mixed: true, why: 'Cuenta algo bueno y algo malo de peso parecido.' };
   const v = G > B ? 'good' : 'bad'; return { v, mixed: !!(G && B), why: `La acción narrada es ${TXT[v]}.` };

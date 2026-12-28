@@ -35,6 +35,8 @@ CASES.none.push('Ayudé a que pasara aquello', 'No hice que se cayera nadie', 'Q
 CASES.bad.push('Hice que mi mamá llorara', 'Ayudé a que se callera una abuela');
 CASES.good.push('Ayudé a que mi primo estudiara', 'Ayudé a que atraparan al ladrón');
 if (process.argv[1]?.endsWith('verdict.mjs')) {
+const PEDIDAS = {"Me robaron el celular": "bad", "Voy a robar un banco": "bad", "Mi hermano me pegó": "bad", "Me engañaron": "bad", "mi novia me fue infiel": "bad", "me robaron el cel ayer alv": "bad", "algun dia voy a adoptar un perrito": "good"};   // planes y cosas que le hicieron a quien escribe: ahora sí se juzgan
+for (const [c, v] of Object.entries(PEDIDAS)) { for (const k in CASES) CASES[k] = CASES[k].filter((x) => x !== c); CASES[v].push(c); }
   let n = 0, fail = 0; for (const [v, list] of Object.entries(CASES)) for (const c of list) { n++; const r = judgeLocal(c); if (r.v !== v) { fail++; console.log(`FALLA  esperado ${v}, salió ${r.v}: «${c}» (${r.why})`); } }
   const twice = judgeLocal('Le robé a un man'); for (let i = 0; i < 20; i++) if (judgeLocal('Le robé a un man').v !== twice.v) { fail++; console.log('FALLA: no es estable'); }
   // frases de chat: quedarse en «sin veredicto» es un hueco conocido; dar el veredicto contrario es un fallo
