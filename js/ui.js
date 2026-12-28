@@ -12,7 +12,7 @@ export class UI {
     const cardFace = face('c-face', $('c-body')), bannerFace = face('b-face', banner);
     // invitación a participar mientras no haya ninguna persona real en juicio ni esperando
     const cta = el('div'); cta.id = 'cta'; cta.append(el('b', '¿Qué hiciste hoy? 👀'), el('span', 'Escríbelo en el chat y el juez decide: ¿BUENO o MALO?')); $('stage').append(cta);
-    setInterval(() => { cta.hidden = queue.realCount > 0 || !!(queue.current && !queue.current.demo); }, 500);
+    setInterval(() => { cta.hidden = queue.realCount > 0 || !!queue.current || director.phase !== 'idle'; }, 500);
     director.addEventListener('card', ({ detail: { p, num, replay } }) => { card.className = 'on'; $('c-num').textContent = `${p.demo ? 'Demo' : 'Participante'} n.º ${num}`; $('c-tag').textContent = replay ? 'Repetición' : JUDGES[p.judge]?.name ?? 'En juicio'; banner.className = ''; cardFace(p); $('c-name').textContent = p.name; $('c-text').textContent = `«${p.comment}»`; layout(); });
     director.addEventListener('verdict', ({ detail: { v, score, p } }) => { card.classList.add(v); $('c-tag').textContent = v === 'good' ? '¡Bueno!' : '¡Malo!'; say(p, v, v === 'good' ? '¡Bueno!' : '¡Malo!', v === 'good' ? 'Al portal dorado' : 'Le toca cocotazo'); this.score(score, v); });
     director.addEventListener('ask', ({ detail: { p } }) => { $('c-tag').textContent = 'Sin veredicto'; say(p, 'none', 'Sin veredicto', 'Comenta qué hiciste'); });
