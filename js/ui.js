@@ -77,9 +77,9 @@ export class UI {
   newJudge({ mode, title, by, photo }) {
     this.director.judge.setStyle(mode); this.sound.play('fanfare'); this.director.fx.confettiBurst(); this.party?.remove(); clearTimeout(this.pt);
     const p = (this.party = el('div')); p.id = 'party'; const sign = el('div'); sign.className = 'sign'; const who = el('span'); who.className = 'who'; who.textContent = (by.replace('@', '')[0] ?? '?').toUpperCase(); if (photo) { const i = el('img', '', { alt: '', referrerPolicy: 'no-referrer', src: photo }); i.onerror = () => i.remove(); who.append(i); }
-    sign.append(who, el('b', '¡NUEVO JUEZ!'), el('strong', title), el('span', `¡Gracias, ${by}!`));
+    sign.append(who, el('b', '¡NUEVO JUEZ!'), el('strong', title), el('em', '¡MUCHAS GRACIAS! 💛'), el('strong', by), el('span', 'Mil gracias por tu gran apoyo 🙌'));
     for (let i = 0; i < 46; i++) { const c = el('i'); c.style.cssText = `left:${Math.random() * 100}%;background:hsl(${(i * 47) % 360} 90% 60%);animation-delay:${Math.random() * 0.8}s;animation-duration:${1.6 + Math.random() * 1.4}s`; p.append(c); }
-    p.append(sign); $('stage').append(p); this.pt = setTimeout(() => p.remove(), 3800);
+    p.append(sign); $('stage').append(p); this.pt = setTimeout(() => p.remove(), 6000);
   }
   tell() { const n = this.news.shift(); this.telling = !!n; if (n) { this.toast(n, 2600); setTimeout(() => this.tell(), 2900); } }
   toast(t, ms = 2200) { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(this.tt); this.tt = setTimeout(() => e.classList.remove('on'), ms); }
