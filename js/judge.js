@@ -21,6 +21,15 @@ export class Judge {
   play(n, fade = 0.3, speed = 1) { const a = this.act[n]; a.timeScale = speed; if (this.cur === a) return; a.reset(); a.enabled = true; a.setEffectiveWeight(1); if (this.cur) a.crossFadeFrom(this.cur, fade, false); a.play(); this.cur = a; }
   /** Color de la toga según quién decide. */
   setStyle(mode) { this.robe?.color.copy(hex({ estricto: '#4a2bb0', bonachon: '#1f9e62' }[mode] ?? MAT.robe[0])); }
+  /** Nombre en la camiseta: quién puso a este juez. */
+  setOwner(name) {
+    if (!this.shirt) { const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 200; const map = new T.CanvasTexture(cv); map.colorSpace = T.SRGBColorSpace;
+      this.shirt = new T.Mesh(new T.PlaneGeometry(3.0, 0.58), new T.MeshBasicMaterial({ map, transparent: true })); this.shirt.renderOrder = 5; this.shirt.position.set(0, 4.35, 1.6); this.root.add(this.shirt); }
+    const map = this.shirt.material.map, g = map.image.getContext('2d'); g.clearRect(0, 0, 1024, 200);
+    g.fillStyle = '#fff6e2'; g.strokeStyle = '#ffd23f'; g.lineWidth = 14; g.beginPath(); g.roundRect(10, 10, 1004, 180, 60); g.fill(); g.stroke();
+    let size = 110; do { g.font = `800 ${size}px Baloo2, 'Baloo 2', sans-serif`; size -= 6; } while (g.measureText(name).width > 930 && size > 40);
+    g.fillStyle = '#12464d'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(name, 512, 106); map.needsUpdate = true;
+  }
   setFace(n) { this.to = F[n]; }
   update(dt) {
     this.t += dt; this.mixer.update(dt); const f = this.f, k = 1 - Math.exp(-14 * dt); for (let i = 0; i < 8; i++) f[i] += (this.to[i] - f[i]) * k;
