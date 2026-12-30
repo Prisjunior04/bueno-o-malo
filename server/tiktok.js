@@ -1,22 +1,35 @@
 // Conexión con un LIVE de TikTok. Usa tiktok-live-connector, una librería NO oficial: puede fallar si TikTok cambia algo.
+const MEMORIA = new Map();   // rachas de cada LIVE: sobreviven a una reconexión para no contar dos veces
 export async function conectarTikTok(host, on) {
   const { TikTokLiveConnection, UserOfflineError } = await import('tiktok-live-connector');
   const c = new TikTokLiveConnection(host, { processInitialData: false, ...(process.env.EULER_API_KEY && { apiKey: process.env.EULER_API_KEY }) });
-  c.on('chat', (d) => on.comentario(leerComentario(d))); c.on('gift', (d) => on.regalo(leerRegalo(d)));
-  c.on('streamEnd', () => on.fin('terminado')); c.on('disconnected', () => on.fin('conectando')); c.on('error', (e) => console.error('TikTok:', e?.info ?? e?.message ?? e));
+  c.on('chat', (d) => on.comentario(leerComentario(d))); const rachas = MEMORIA.get(host) ?? new Rachas(); rachas.entregar = (d) => on.regalo(d); MEMORIA.set(host, rachas); if (MEMORIA.size > 50) MEMORIA.delete(MEMORIA.keys().next().value); c.on('gift', (d) => rachas.llega(d));
+  // 4 = suspendido un momento: no se da por terminado; si la conexión cae, ya avisa «disconnected»
+  c.on('streamEnd', (e) => { if (e?.action !== 4) { rachas.cerrar(); on.fin('terminado'); } }); c.on('disconnected', () => { rachas.cerrar(); on.fin('conectando'); }); c.on('error', (e) => console.error('TikTok:', e?.info ?? e?.message ?? e));
   try { await c.connect(); } catch (e) { if (e instanceof UserOfflineError) e.estado = 'sin_live'; throw e; }
-  return () => c.disconnect();
+  return () => { rachas.cerrar(); c.disconnect(); };
 }
 // displayId es el @usuario; id es el identificador numérico que no cambia aunque la persona cambie de @.
 const persona = (u) => (u?.id && u.id !== '0' && u.displayId ? { id: String(u.id), usuario: u.displayId, nombre: u.nickname ?? '' } : null);
 export function leerComentario(d) { const p = persona(d?.user); return p && d.content ? { msg: d.common?.msgId, ...p, texto: d.content, ...foto(d.user) } : null; }
 const foto = (u) => (u?.avatarThumb?.urlList?.[0] ? { foto: u.avatarThumb.urlList[0] } : {});
-/** Los regalos en racha (tipo 1) avisan muchas veces; solo cuenta el aviso final, que trae el total. */
-export function leerRegalo(d) { const p = persona(d?.user); if (!p || (d.gift?.type === 1 && !d.repeatEnd)) return null; return { msg: d.common?.msgId, ...p, regalo: d.gift?.name || 'regalo ' + d.giftId, cantidad: Math.max(1, d.repeatCount || 1), monedas: d.gift?.diamondCount || 0, ...foto(d.user) }; }
+export function leerRegalo(d) { const p = persona(d?.user); return p && { msg: d.common?.msgId, ...p, regalo: d.gift?.name || 'regalo ' + d.giftId, cantidad: Math.max(1, d.repeatCount || 1), monedas: d.gift?.diamondCount || 0, ...foto(d.user) }; }
+/** Los regalos en racha (tipo 1) avisan muchas veces con el total acumulado: cuentan al llegar el aviso final.
+ *  Si ese aviso no llega (cortes, o TikTok no lo manda), cuentan tras unos segundos de silencio. De cada racha solo se entrega lo que falte. */
+export class Rachas {
+  constructor(entregar, silencio = 8000) { Object.assign(this, { entregar, silencio, m: new Map() }); }
+  llega(d) {
+    const r = leerRegalo(d); if (!r) return; const racha = d.gift ? d.gift.type === 1 : !d.repeatEnd; if (!racha) return this.entregar(r);
+    const k = `${r.id}:${d.giftId}:${d.groupId}`, x = this.m.get(k) ?? { dado: 0, total: 0 }; this.m.delete(k); this.m.set(k, x); if (this.m.size > 5000) { const [k0, x0] = this.m.entries().next().value; this.dar(x0); this.m.delete(k0); }
+    clearTimeout(x.t); if (r.cantidad >= x.total) { x.total = r.cantidad; x.r = r; } if (d.repeatEnd) this.dar(x); else if (x.total > x.dado) x.t = setTimeout(() => this.dar(x), this.silencio);
+  }
+  dar(x) { clearTimeout(x.t); const falta = x.total - x.dado; if (falta > 0) { x.dado = x.total; this.entregar({ ...x.r, cantidad: falta }); } }
+  cerrar() { for (const x of this.m.values()) this.dar(x); }
+}
 
 /** Una sala por cuenta, aunque la página se recargue. Reintenta sola mientras haya alguien mirando. */
 export class LiveRoom {
-  constructor(host, conectar, alVaciar, { espera = 5000, gracia = 60000 } = {}) { Object.assign(this, { host, conectar, alVaciar, espera, gracia, pagina: new Set(), log: [], vistos: new Set(), n: Date.now(), intento: 0, estado: { estado: 'conectando' } }); this.latido = setInterval(() => this.pagina.forEach((r) => r.write(': sigo aquí\n\n')), 20000); this.abrir(); }
+  constructor(host, conectar, alVaciar, { espera = 5000, gracia = 60000 } = {}) { Object.assign(this, { host, conectar, alVaciar, espera, gracia, pagina: new Set(), log: [], vistos: new Set(), n: Date.now(), intento: 0, estado: { estado: 'conectando' } }); this.latido = setInterval(() => this.pagina.forEach((r) => r.write('event: pulso\ndata: 1\n\n')), 20000); this.abrir(); }
   async abrir() {
     const vez = (this.vez = {}); this.avisar({ estado: 'conectando' });
     const vivo = (fn) => (d) => { if (this.vez === vez && d) fn(d); };

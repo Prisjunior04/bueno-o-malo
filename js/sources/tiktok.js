@@ -13,11 +13,14 @@ export class TikTokSource extends EventTarget {
   async check() { let r; try { r = await fetch(this.base + '/api/estado', { headers: { 'x-clave': this.key }, signal: AbortSignal.timeout?.(75000) }); } catch { throw new Error('No se pudo llegar al servidor'); } if (r.status === 401) throw new Error('La clave no es correcta'); if (!r.ok) throw new Error('El servidor respondió ' + r.status); return r.json(); }
   start() {
     this.stop(); this.set('conectando'); const es = (this.es = new EventSource(`${this.base}/api/live?usuario=${encodeURIComponent(this.host)}&clave=${encodeURIComponent(this.key)}&desde=${this.last}`)), on = (n, fn) => es.addEventListener(n, (e) => { if (this.es !== es) return; if (e.lastEventId) this.last = +e.lastEventId || this.last; fn(JSON.parse(e.data)); });   // desde = último evento recibido: al volver no se pierde nada
+    // vigilancia: si el servidor deja de dar señales (wifi colgada) se vuelve a conectar; y una visita cada 4 min evita que el plan gratis de Render se duerma en pleno LIVE
+    let oido = 0, ida = Date.now(); for (const n of ['pulso', 'estado', 'comentario', 'regalo']) es.addEventListener(n, () => { if (n === 'pulso' || oido) oido = Date.now(); });
+    this.watch = setInterval(() => { const t = Date.now(); if (oido && t - oido > 55000) { this.start(); return; } if (t - ida > 240000) { ida = t; fetch(this.base + '/api/estado', { headers: { 'x-clave': this.key } }).catch(() => {}); } }, 5000);
     on('estado', (d) => this.set(d.estado, d.detalle));
     const who = (d) => ({ event: d.evento, id: d.id, user: d.usuario, display: d.nombre, photo: d.foto });
     on('comentario', (d) => this.turns.comment({ ...who(d), text: d.texto }));
     on('regalo', (d) => { const turn = this.turns.gift({ ...who(d), gift: d.regalo, coins: d.monedas, count: d.cantidad }); this.dispatchEvent(new CustomEvent('gift', { detail: { ...d, turn } })); });
     es.onerror = () => { if (this.es !== es) return; this.set('conectando', 'Se cortó la conexión con el servidor; reintentando'); if (es.readyState === EventSource.CLOSED) this.retry = setTimeout(() => this.start(), 5000); };
   }
-  stop() { clearTimeout(this.retry); this.es?.close(); this.es = null; this.set('apagado'); }
+  stop() { clearTimeout(this.retry); clearInterval(this.watch); this.es?.close(); this.es = null; this.set('apagado'); }
 }
