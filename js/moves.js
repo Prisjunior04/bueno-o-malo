@@ -11,6 +11,9 @@ export const ATTACKS = {
   uppercut: { label: 'Uppercut', clip: 'uppercut', react: 'hitUpper', hand: 'R', hit: 0.62, dist: 0.95, power: 1.1 },
 };
 
+// Quien sigue la cuenta da un combo, una sola vez por persona. El daño total se reparte entre los golpes.
+export const FOLLOW = { label: 'Combo de 10 golpes', damage: 1000, combo: ['jab', 'recto', 'jab', 'ganchoCara', 'ganchoCuerpo', 'jab', 'recto', 'ganchoCuerpo', 'ganchoCara', 'uppercut'] };
+
 // names: nombre con el que TikTok lo envía (sin importar mayúsculas ni tildes) · coins: precio en monedas.
 // ids: número interno del regalo en TikTok, igual en todos los idiomas.
 // Primero se busca por número, luego por nombre; si TikTok lo manda en otro idioma, se reconoce por el precio.

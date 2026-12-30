@@ -7,6 +7,8 @@ export async function conectarTikTok(host, on) {
   c.on('chat', (d) => { if (!c.isConnecting || reciente(d)) on.comentario(leerComentario(d)); }); const rachas = MEMORIA.get(host) ?? new Rachas(); rachas.entregar = (d) => on.regalo(d); MEMORIA.set(host, rachas); if (MEMORIA.size > 50) MEMORIA.delete(MEMORIA.keys().next().value); c.on('gift', (d) => { if (!c.isConnecting) rachas.llega(d); });
   // comentarios que llegan pero no se pueden leer: la librería los calla; aquí quedan escritos en el registro de Render
   c.on('websocketConnected', (ws) => ws.on('protoMessageFetchResult', (r) => { for (const m of r.messages ?? []) if (m.method === 'WebcastChatMessage' && (m.decodeError || !leerComentario(m.decodedData?.data))) console.error(`TikTok @${host}: comentario ilegible:`, String(m.decodeError?.message ?? 'sin usuario o sin texto').slice(0, 200)); }));
+  // la librería reconoce «seguir» por el texto del aviso; si TikTok lo cambia, queda el número de acción (1 = seguir)
+  const sigue = (d) => { if (!c.isConnecting || reciente(d)) on.seguidor(leerSeguidor(d)); }; c.on('follow', sigue); c.on('social', (d) => { if (String(d?.action) === '1') sigue(d); });
   // 4 = suspendido un momento: no se da por terminado; si la conexión cae, ya avisa «disconnected»
   c.on('streamEnd', (e) => { if (e?.action !== 4 && !c.isConnecting) { rachas.cerrar(); on.fin('terminado'); } }); c.on('disconnected', () => { rachas.cerrar(); on.fin('conectando'); }); c.on('error', (e) => console.error('TikTok:', e?.info ?? e?.message ?? e));
   // TikTok manda datos sin parar aunque nadie escriba: si calla 90 s la conexión está muerta (aunque diga «conectado») y se abre otra
@@ -20,6 +22,7 @@ const persona = (u) => { const usuario = u?.displayId || u?.nickname || (u?.id &
 /** ¿Se escribió hace menos de dos minutos? TikTok da la hora en segundos o en milisegundos. Sin hora no se puede saber: no cuenta. */
 export function reciente(d, ahora = Date.now()) { let t = +d?.common?.createTime || 0; if (t && t < 1e11) t *= 1000; return t > ahora - 120000; }
 export function leerComentario(d) { const p = persona(d?.user); return p && d.content ? { msg: d.common?.msgId, ...p, texto: d.content, ...foto(d.user) } : null; }
+export function leerSeguidor(d) { const p = persona(d?.user); return p && { msg: d.common?.msgId, ...p, ...foto(d.user) }; }
 const foto = (u) => (u?.avatarThumb?.urlList?.[0] ? { foto: u.avatarThumb.urlList[0] } : {});
 export function leerRegalo(d) { const p = persona(d?.user); return p && { msg: d.common?.msgId, ...p, regalo: d.gift?.name || 'regalo ' + d.giftId, regaloId: String(d.giftId ?? ''), cantidad: Math.max(1, d.repeatCount || 1), monedas: d.gift?.diamondCount || 0, ...foto(d.user) }; }
 /** Los regalos en racha (tipo 1) avisan muchas veces con el total acumulado: cuentan al llegar el aviso final.
@@ -42,7 +45,7 @@ export class LiveRoom {
     const vez = (this.vez = {}); this.avisar({ estado: 'conectando' });
     const vivo = (fn) => (d) => { if (this.vez === vez && d) fn(d); };
     try {
-      const cerrar = await this.conectar(this.host, { comentario: vivo((d) => this.emitir('comentario', d)), regalo: vivo((d) => this.emitir('regalo', d)), fin: vivo((e) => { this.vez = null; if (e === 'terminado') this.soltar?.(); this.soltar = null; this.avisar({ estado: e }); this.luego(e === 'terminado' ? 60000 : 0); }) });
+      const cerrar = await this.conectar(this.host, { comentario: vivo((d) => this.emitir('comentario', d)), regalo: vivo((d) => this.emitir('regalo', d)), seguidor: vivo((d) => this.emitir('seguidor', d)), fin: vivo((e) => { this.vez = null; if (e === 'terminado') this.soltar?.(); this.soltar = null; this.avisar({ estado: e }); this.luego(e === 'terminado' ? 60000 : 0); }) });
       if (this.vez !== vez) { cerrar(); return; } this.soltar = cerrar; this.intento = 0; this.avisar({ estado: 'conectado' });
     } catch (e) { if (this.vez !== vez) return; console.error(`TikTok @${this.host}:`, e.message); this.vez = null; this.avisar({ estado: e.estado ?? 'error', detalle: e.estado ? '' : String(e.message).slice(0, 140) }); this.luego(e.estado ? 30000 : 0); }
   }

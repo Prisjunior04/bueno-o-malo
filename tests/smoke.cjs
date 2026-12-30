@@ -26,6 +26,10 @@ const PARTS = {
       ok(`${name}: −${dmg}, se desintegra y se reconstruye` + { 199: ` (el puño gigante aparece a ${e.far?.toFixed(0)} m, tras 1 km de carrera)`, 100: ' (exactamente 5 pasos)', 30: ` (${e.combo} golpes)` }[coins]);
     }
   },
+  async seguidor(b) {
+    const G = await open(b), { p, run } = G; await p.evaluate(() => { const q = __game.turns; q.follow({ event: 1, id: '7', user: 'fan' }); q.follow({ event: 2, id: '7', user: 'fan' }); }); let r = await run(25, "g.log.some(x=>x[0]==='done')"); assert.equal(r.life, 1e7 - 1000); assert.deepEqual(names(r, 'turn'), ['@fan']); assert.deepEqual(r.log.filter((x) => x[0] === 'hit').map((x) => x[2]), Array(10).fill(100)); await clean(G); ok('nuevo seguidor: 10 golpes, 1.000 de daño, una sola vez');
+    await p.evaluate(() => { __game.match.hit(9998650); __game.turns.follow({ event: 3, id: '8', user: 'otro' }); }); r = await run(25, "g.director.phase==='over'"); assert.equal(r.life, 0); assert.equal(await p.textContent('#k-name'), '@otro'); ok('nuevo seguidor: puede dar el golpe final a mitad del combo');
+  },
   async colas(b) {
     const G = await open(b), { p, run } = G; await p.evaluate(() => { const q = __game.turns; q.comment({ user: 'a', text: 'jab', event: 1 }); q.comment({ user: 'a', text: 'jab', event: 1 }); q.comment({ user: 'b', text: 'recto' }); }); await run(0.6); await p.evaluate(() => { const q = __game.turns; q.gift({ user: 'g1', gift: 'Rosquilla', coins: 30, count: 2 }); q.comment({ user: 'c', text: 'uppercut' }); q.gift({ user: 'g2', gift: 'Night Star', coins: 199 }); });
     const r = await run(75, "g.log.filter(x=>x[0]==='done').length===6"); assert.deepEqual(names(r, 'turn'), ['@a', '@g1', '@g1', '@g2', '@b', '@c']); assert.deepEqual(names(r, 'done'), names(r, 'turn')); assert.equal(r.life, 1e7 - 90 - 2e5 - 6e5); ok('regalo en mitad de un golpe: termina el golpe, pasan los 3 regalos en orden y vuelven los comentarios'); await clean(G);

@@ -7,11 +7,12 @@ HTML + CSS + JavaScript con módulos y three.js, sin compilación: se publica ta
 | Qué envía el espectador | Qué pasa | Daño |
 |---|---|---|
 | Comentario: `Jab`, `Recto`, `Gancho a la cara`, `Gancho al cuerpo` o `Uppercut` | Entra, da ese golpe y se va | 30 |
+| Seguir la cuenta (una sola vez por persona) | Combo de 10 golpes | 1.000 |
 | Rosquilla (30 monedas) | Ráfaga Imparable | 100.000 |
 | Corazón en la mano (100 monedas) | Puño Solar | 300.000 |
 | Night Star (199 monedas) | Puño Meteórico | 600.000 |
 
-- Un turno a la vez. Los regalos pasan antes que los comentarios; cada cola respeta el orden de llegada. Un golpe ya empezado siempre termina.
+- Un turno a la vez. Primero los regalos, luego los nuevos seguidores y después los comentarios; cada cola respeta el orden de llegada. Un golpe ya empezado siempre termina.
 - Un combo de N regalos son N turnos seguidos.
 - El regalo se reconoce por su nombre y, si el nombre llega en otro idioma, por su precio exacto en monedas.
 - El Puño Meteórico y el Puño Solar duran 8 segundos exactos y llevan su propia música.

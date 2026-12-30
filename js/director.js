@@ -3,7 +3,7 @@
 //   yield* this.tween()  ejecuta algo fotograma a fotograma durante un tiempo
 //   yield* this.film()   montaje por planos en segundos reales, sincronizado con la música
 import * as T from '../vendor/three.bundle.js';
-import { ATTACKS, GIFTS } from './moves.js';
+import { ATTACKS, FOLLOW, GIFTS } from './moves.js';
 import { AXIS, SIDE, FACE } from './world.js';
 import { Fighter, HERO_LOOK, lookFor } from './fighter.js';
 import { COLORS } from './fx.js';
@@ -39,7 +39,7 @@ export class Director extends EventTarget {
       if (this.match.over) { yield* this.defeat(t); return; } yield 0.12;
     }
   }
-  damage(t) { const n = this.match.hit(t.damage, t); this.emit('hit', { turn: t, damage: n }); return n; }
+  damage(t, d = t.damage) { const n = this.match.hit(d, t); this.emit('hit', { turn: t, damage: n }); return n; }
 
   // --- comentarios: entra, golpea y se va
   *punchTurn(t) {
@@ -47,8 +47,18 @@ export class Director extends EventTarget {
     G.play(A.clip, { once: true, fade: 0.09 }); G.face('shout'); this.sound.play('whoosh', 0.6, A.hit - 0.12); yield A.hit; this.connect(t, A); const L = G.acts[A.clip].getClip().duration; if (this.match.over) { yield L - A.hit; yield 0.5; return; } yield L - A.hit - 0.1;
     G.face('happy'); G.play('run', { fade: 0.14, speed: 1.12 }); yield* this.tween(0.95, (k, s) => { const q = smooth(s / 0.26); this.turnGuest(q); this.place(A.dist + Math.max(0, s - 0.10) * 5); this.steps(0.22); });
   }
-  connect(t, A) {
-    const p = this.guest.hand(A.hand, this.v); this.lastHit = { p: p.clone(), clip: A.clip }; this.fx.hit(p, BACK, A.power); this.sound.play('punch', A.power); this.cam.shake(0.25 + A.power * 0.35); this.cam.punch(0.06 + 0.07 * A.power); this.fx.dust(Z0, 3, 0.8); this.hero.U.uFlash.value = 0.4; this.damage(t); this.freeze(0.08, 0.05 + 0.03 * A.power);
+  // --- nuevo seguidor: combo de golpes de verdad, encadenados; el último es un uppercut
+  *seguidor(t) {
+    const G = this.guest, L = FOLLOW.combo, V = 1.9, each = Math.floor(t.damage / L.length); G.aura('#ff2f7d', 0.55); this.cam.shot('llegada', 4.5); G.root.visible = true; G.play('run', { fade: 0, speed: 1.25 }); this.place(5.4); let near = false;
+    yield* this.tween(0.8, (k) => { this.place(lerp(5.4, 1.17, k)); this.steps(0.2); if (k > 0.45 && !near) { near = true; this.cam.shot('fight', 4.2); } }); G.face('shout');
+    for (let i = 0; i < L.length; i++) {
+      const A = ATTACKS[L[i]], last = i === L.length - 1, v = last ? 1.3 : V, wait = A.hit / v, d0 = this.d; G.play(A.clip, { once: true, fade: 0.06, speed: v }); this.sound.play('whoosh', 0.6, wait - 0.12); if (i === 5) this.cam.shot('fight2', 2.5); if (last) this.cam.shot('fight', 3);
+      yield* this.tween(wait, (k) => this.place(lerp(d0, A.dist, k))); this.emit('combo', i + 1); this.connect(t, last ? { ...A, power: 1.4 } : A, last ? t.damage - each * (L.length - 1) : each); if (this.match.over) { yield 0.8; this.emit('combo', null); return; } yield last ? 0.5 : 0.1;
+    }
+    this.emit('combo', null); G.aura('#ff2f7d', 0); G.play('cheer', { once: true, fade: 0.15 }); G.face('happy'); this.sound.play('cheer'); yield 0.8; const d0 = this.d; G.play('run', { fade: 0.14, speed: 1.12 }); yield* this.tween(0.95, (k, s) => { this.turnGuest(smooth(s / 0.26)); this.place(d0 + Math.max(0, s - 0.10) * 5); this.steps(0.22); });
+  }
+  connect(t, A, dmg) {
+    const p = this.guest.hand(A.hand, this.v); this.lastHit = { p: p.clone(), clip: A.clip }; this.fx.hit(p, BACK, A.power); this.sound.play('punch', A.power); this.cam.shake(0.25 + A.power * 0.35); this.cam.punch(0.06 + 0.07 * A.power); this.fx.dust(Z0, 3, 0.8); this.hero.U.uFlash.value = 0.4; this.damage(t, dmg); this.freeze(0.08, 0.05 + 0.03 * A.power);
     if (this.match.over) { this.fx.meteor(this.w.set(0, 1.2, 0), BACK); this.breakHero(BACK, 4, 5, 4.5, '#ff4a1a'); this.freeze(0.2, 0.9); } else this.react(A.react);
   }
   breakHero(dir, pow, spread, up, hot) { this.heroBack = 0; this.hero.face('dizzy', true); this.hero.shatter({ dir, pow, spread, up, hot }); this.emit('broken'); }

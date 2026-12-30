@@ -41,6 +41,7 @@ button,input{font:inherit;color:inherit}
 #n-list .face{width:6.2cqw;height:6.2cqw;font-size:3.2cqw}#n-list b{font-weight:800;font-size:3cqw;max-width:20cqw;padding-right:1.4cqw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #n-list .gift{box-shadow:0 0 0 .5cqw var(--gold)}#n-list .g{position:absolute;left:4.1cqw;top:3.7cqw;width:4.2cqw;height:4.2cqw;object-fit:contain;filter:drop-shadow(0 0 .4cqw #000)}#n-list u{text-decoration:none;font-weight:800;font-size:3cqw;padding-right:1.2cqw;color:#ffd968}
 #l-queue{font-weight:700;font-size:2.7cqw;line-height:1.2;text-align:right;text-wrap:balance;text-shadow:0 .3cqw .8cqw #0a0c1a,0 0 .5cqw #0a0c1a}
+#how i{font-style:normal;color:#ff9dc0}#n-list .follow{box-shadow:0 0 0 .5cqw #ff5c97}
 /* acaban de comentar */
 #llegan{position:absolute;left:3cqw;top:57cqh;display:flex;flex-direction:column;gap:1.2cqw;list-style:none;padding:0}
 #llegan li{display:flex;align-items:center;gap:1.6cqw;width:max-content;max-width:62cqw;padding:.6cqw 3cqw .6cqw .6cqw;border-radius:9cqw;background:var(--coral);animation:pop .25s both}
@@ -61,7 +62,7 @@ button,input{font:inherit;color:inherit}
 #title.on{animation:slam 2.9s both}#title .face{width:15cqw;height:15cqw;font-size:8cqw;border:.9cqw solid #fff}
 #title em{font-style:normal;font-weight:800;font-size:5cqw;line-height:1.2;max-width:90cqw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-shadow:0 .5cqw 1cqw #000b}
 #title b{font:400 8.2cqw/1.05 Bungee;white-space:nowrap;text-shadow:0 1cqw 0 rgba(10,12,26,.7)}
-#title.meteoro b{color:#ff5a48}#title.solar b{color:#ffd23f}#title.rafaga b{color:#ff9a3a}
+#title.meteoro b{color:#ff5a48}#title.solar b{color:#ffd23f}#title.rafaga b{color:#ff9a3a}#title.seguidor b{color:#ff6fa3;font-size:6.3cqw}#title.seguidor small{font-size:4cqw}
 @keyframes slam{0%{transform:scale(2.2);opacity:0}9%{transform:scale(.94);opacity:1}14%,84%{transform:scale(1);opacity:1}100%{transform:scale(.9);opacity:0}}
 #combo{position:absolute;right:4cqw;top:36cqh;text-align:right;opacity:0;transform:rotate(-5deg)}#combo.on{opacity:1}#combo b{display:block;font:400 17cqw/.9 Bungee;color:#ffb13a;text-shadow:0 1.1cqw 0 #7a1408}#combo span{font:400 5cqw/1 Bungee;text-shadow:0 .6cqw 0 #7a1408}
 #nums i{position:absolute;left:0;top:0;font:400 8cqw/1 Bungee;font-style:normal;color:#fff;-webkit-text-stroke:.35cqw #10131f;paint-order:stroke fill;text-shadow:0 .8cqw 0 #10131f;animation:up 1.1s both;white-space:nowrap}
