@@ -1,14 +1,14 @@
 // REGLAS DEL JUEGO: vida, golpes de los comentarios y regalos. Para cambiar daños o nombres, edita solo este archivo.
-export const LIFE = 5_000_000;
+export const LIFE = 10_000_000;
 export const HIT_DAMAGE = 30;                 // cada comentario válido
 
 // hit: segundo de la animación en que conecta · dist: metros entre los dos personajes al golpear
 export const ATTACKS = {
-  jab: { label: 'Jab', clip: 'jab', react: 'hitJab', hand: 'L', hit: 0.27, dist: 1.17, power: 0.5 },
-  recto: { label: 'Recto', clip: 'cross', react: 'hitCross', hand: 'R', hit: 0.35, dist: 1.17, power: 0.85 },
-  ganchoCara: { label: 'Gancho a la cara', clip: 'hookFace', react: 'hitHook', hand: 'L', hit: 0.43, dist: 0.98, power: 0.9 },
-  ganchoCuerpo: { label: 'Gancho al cuerpo', clip: 'hookBody', react: 'hitBody', hand: 'R', hit: 0.44, dist: 1.12, power: 0.9 },
-  uppercut: { label: 'Uppercut', clip: 'uppercut', react: 'hitUpper', hand: 'R', hit: 0.49, dist: 0.95, power: 1.1 },
+  jab: { label: 'Jab', clip: 'jab', react: 'hitJab', hand: 'L', hit: 0.42, dist: 1.17, power: 0.5 },
+  recto: { label: 'Recto', clip: 'cross', react: 'hitCross', hand: 'R', hit: 0.54, dist: 1.17, power: 0.85 },
+  ganchoCara: { label: 'Gancho a la cara', clip: 'hookFace', react: 'hitHook', hand: 'L', hit: 0.52, dist: 0.98, power: 0.9 },
+  ganchoCuerpo: { label: 'Gancho al cuerpo', clip: 'hookBody', react: 'hitBody', hand: 'R', hit: 0.57, dist: 1.12, power: 0.9 },
+  uppercut: { label: 'Uppercut', clip: 'uppercut', react: 'hitUpper', hand: 'R', hit: 0.62, dist: 0.95, power: 1.1 },
 };
 
 // names: nombre con el que TikTok lo envía (sin importar mayúsculas ni tildes) · coins: precio en monedas.

@@ -1,6 +1,6 @@
 # Golpea al Campeón (repositorio `bueno-o-malo`)
 
-Juego de boxeo 3D vertical (9:16) para TikTok LIVE. El campeón tiene 5.000.000 de vida; cada espectador entra en persona a golpearlo con un comentario o con un regalo.
+Juego de boxeo 3D vertical (9:16) para TikTok LIVE. El campeón tiene 10.000.000 de vida; cada espectador entra en persona a golpearlo con un comentario o con un regalo.
 HTML + CSS + JavaScript con módulos y three.js, sin compilación: se publica tal cual en cualquier hosting estático.
 
 ## Reglas
@@ -24,7 +24,7 @@ HTML + CSS + JavaScript con módulos y three.js, sin compilación: se publica ta
 | `js/moves.js` | Vida, golpes, regalos y lectura de comentarios |
 | `js/queue.js` | Las dos colas, sin duplicados · la vida (único sitio donde se resta) |
 | `js/director.js` | Secuencia de cada golpe y regalo, reconstrucción y derrota |
-| `js/fighter.js` · `js/world.js` | Luchadores (cara, ropa, fractura) · montañas, bosque, hierba y cielo |
+| `js/fighter.js` · `js/world.js` | Luchadores (cara, ropa, fractura) · valle proyectado, arena de losas, árboles, hierba con viento y cielo |
 | `js/fx.js` · `js/post.js` | Partículas y energía · brillo, color, desenfoque, refracción y fotograma de impacto |
 | `js/epic.js` | Puño Meteórico y Puño Solar: puño de energía roja, fuego volumétrico, capa simulada, hongo y escenario de anime |
 | `assets/audio/` | Tema original de cada regalo grande (8 s; el golpe cae en 4,8 s) |
@@ -50,18 +50,23 @@ La conexión usa `tiktok-live-connector`, una librería **no oficial**: puede de
 
 ## Regenerar los modelos (opcional)
 ```sh
-pip install bpy==5.3.1 numpy pillow
+pip install bpy==5.3.1 numpy pillow scipy numba OpenEXR
 python blender/luchador.py /tmp/luchador.glb
 python blender/epico.py /tmp/epico.glb
 python blender/musica.py assets/audio                # necesita ffmpeg
 python blender/humo.py assets/textures/humo.webp
-python blender/mundo.py /tmp/mundo.glb assets/models/mundo.json assets/textures/cesped.jpg
+python blender/paisaje.py /tmp/valle 1 40            # montañas, bosque y lago con Cycles (unos 25 min con 4 núcleos)
+python blender/paisaje.py /tmp/valle 1 1 --malla     # relieve donde se proyecta la imagen
+python blender/cielo.py /tmp/valle assets/textures   # neblina y nubes volumétricas
+python blender/texturas.py assets/textures           # losas, follaje y césped
+python blender/mundo.py /tmp/mundo.glb assets/models/mundo.json assets/textures /tmp/valle/alturas.npz
 npm i @gltf-transform/core @gltf-transform/extensions @gltf-transform/functions meshoptimizer
 node blender/optimize.mjs /tmp/luchador.glb assets/models/luchador.glb
 node blender/optimize.mjs /tmp/mundo.glb assets/models/mundo.glb
 node blender/optimize.mjs /tmp/epico.glb assets/models/epico.glb
+node blender/optimize.mjs /tmp/valle/relieve.glb assets/models/relieve.glb
 ```
-`data-bytes` en `index.html` es la suma de los tres GLB (barra de carga).
+`data-bytes` en `index.html` es la suma de los cuatro GLB (barra de carga).
 
 ## Probar
 ```sh

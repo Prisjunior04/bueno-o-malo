@@ -4,7 +4,7 @@ from lib import *
 B = {'hips': (None,(0,0,.82),(0,0,.95)), 'spine': ('hips',(0,0,.95),(0,0,1.10)), 'chest': ('spine',(0,0,1.10),(0,0,1.42)), 'head': ('chest',(0,0,1.46),(0,0,1.90))}
 for s, S in ((1,'.L'),(-1,'.R')):
     m = lambda p: (p.x*s, p.y, p.z)
-    B['upperarm'+S] = ('chest', m(SH), m(EL)); B['forearm'+S] = ('upperarm'+S, m(EL), m(WR)); B['hand'+S] = ('forearm'+S, m(WR), (WR.x*s,0,WR.z-.2))
+    B['clavicle'+S] = ('chest', (.06*s,0,1.40), m(SH)); B['upperarm'+S] = ('clavicle'+S, m(SH), m(EL)); B['forearm'+S] = ('upperarm'+S, m(EL), m(WR)); B['hand'+S] = ('forearm'+S, m(WR), (WR.x*s,0,WR.z-.2))
     B['thigh'+S] = ('hips', m(HP), m(KN)); B['shin'+S] = ('thigh'+S, m(KN), m(AN)); B['foot'+S] = ('shin'+S, m(AN), (AN.x*s,-.2,.04))
 arm = armature('rig', B)
 rig = Rig(arm, {'armL': ('upperarm.L','forearm.L','hand.L',(0,1,0)), 'armR': ('upperarm.R','forearm.R','hand.R',(0,1,0)), 'legL': ('thigh.L','shin.L','foot.L',(0,-1,0)), 'legR': ('thigh.R','shin.R','foot.R',(0,-1,0))})
@@ -18,6 +18,8 @@ def pose(c):
     for S, s in (('L',1),('R',-1)):
         k['arm'+S] = (w(c['H'+S]), w(c['E'+S]), None, None); f = c['F'+S]; p = f[4]
         k['leg'+S] = (V((s*AN.x+f[1], -f[0]-.10*sin(max(0,p))*.6, AN.z+f[2]+.17*sin(max(0,p))+.05*sin(max(0,-p)))), V((sin(f[3])*.9+s*.18, -cos(f[3]), 0)), (R(0,0,f[3]) @ R(p,0,0)), None)
+        # el hombro acompaña al puño: se adelanta al extender el brazo y se encoge al subirlo
+        fw = c['H'+S][0]-c['P'][0]-.32; hi = c['H'+S][2]-1.36; rot['clavicle.'+S] = R(0, -s*max(-.12, min(.34, .42*hi)), -s*max(-.40, min(.42, .62*fw)))
     return dict(loc=w(c['P']), rot=rot, ik=k)
 def pchip(ks, t, per=None):
     """interpolación monótona: continua y sin rebotes entre poses"""

@@ -4,7 +4,7 @@ import http from 'node:http'; import fs from 'node:fs'; import path from 'node:p
 import { LiveRoom } from './tiktok.js';
 
 const RAIZ = fileURLToPath(new URL('..', import.meta.url)), PUBLICO = /^(index\.html|manifest\.webmanifest|(assets|css|js|vendor)\/[\w./-]+)$/;
-const TIPOS = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json', webmanifest: 'application/manifest+json', png: 'image/png', jpg: 'image/jpeg', woff2: 'font/woff2', glb: 'model/gltf-binary' };
+const TIPOS = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json', webmanifest: 'application/manifest+json', png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', mp3: 'audio/mpeg', woff2: 'font/woff2', glb: 'model/gltf-binary' };
 
 export function crearServidor({ clave, conectar }) {
   const salas = new Map(); const hash = (s) => crypto.createHash('sha256').update(String(s ?? '')).digest(), valida = (k) => crypto.timingSafeEqual(hash(k), hash(clave));

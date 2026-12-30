@@ -56,7 +56,7 @@ export class Fx {
   heal(d = 2) { this.crackOut = d; }
   /** Golpe normal */
   hit(p, dir, k = 1) {
-    this.light.add({ x: p.x, y: p.y, z: p.z, kind: STAR, size: 0.75 * k + 0.25, grow: 2, life: 0.16, c: GOLD, rot: rand(0, 1.5) }); this.light.add({ x: p.x, y: p.y, z: p.z, size: 0.55 * k, life: 0.14, c: WHITE }); this.ring(p, { r: 0.95 * k + 0.2, d: 0.26, c: [2.4, 1.7, 0.8], dir, a: 0.9 });
+    this.light.add({ x: p.x, y: p.y, z: p.z, kind: STAR, size: 0.55 * k + 0.22, grow: 2, life: 0.15, c: GOLD, rot: rand(0, 1.5) }); this.light.add({ x: p.x, y: p.y, z: p.z, size: 0.36 * k, life: 0.12, c: WHITE }); this.ring(p, { r: 0.95 * k + 0.2, d: 0.26, c: [2.4, 1.7, 0.8], dir, a: 0.9 });
     for (let i = 0; i < 16 * k + 5; i++) { const a = rand(0, 6.28), s = rand(1.5, 5.5) * k; this.light.add({ x: p.x, y: p.y, z: p.z, vx: dir.x * rand(0.5, 3.5) * k + Math.cos(a) * s * 0.7, vy: Math.sin(a) * s + 1, vz: dir.z * rand(0.5, 3.5) * k + Math.cos(a * 1.7) * s * 0.7, g: 9, drag: 2, kind: SPARK, size: rand(0.012, 0.028), stretch: 1.6, life: rand(0.2, 0.5), c: GOLD, c2: FIRE, floor: true }); }
     for (let i = 0; i < 5; i++) this.smoke.add({ x: p.x, y: p.y, z: p.z, vx: dir.x * rand(0.3, 1.6) + rand(-0.6, 0.6), vy: rand(-0.2, 1), vz: dir.z * rand(0.3, 1.6) + rand(-0.6, 0.6), drag: 3, kind: SMOKE, size: 0.10 * k, grow: 0.7, a: 0.35, life: rand(0.3, 0.55), c: [0.95, 0.95, 0.92] });
   }
