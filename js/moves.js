@@ -12,15 +12,16 @@ export const ATTACKS = {
 };
 
 // names: nombre con el que TikTok lo envía (sin importar mayúsculas ni tildes) · coins: precio en monedas.
-// Primero se busca por nombre; si TikTok lo manda en otro idioma, se reconoce por el precio.
+// ids: número interno del regalo en TikTok, igual en todos los idiomas.
+// Primero se busca por número, luego por nombre; si TikTok lo manda en otro idioma, se reconoce por el precio.
 export const GIFTS = {
-  meteoro: { label: 'Puño Meteórico', icon: '☄️', gift: 'Night Star', names: ['night star', 'estrella nocturna', 'estrella de la noche'], coins: 199, damage: 600_000 },
-  solar: { label: 'Puño Solar', icon: '☀️', gift: 'Corazón en la mano', names: ['corazon en la mano', 'corazon con las manos', 'manos de corazon', 'hand hearts', 'hand heart', 'heart in hand'], coins: 100, damage: 300_000 },
-  rafaga: { label: 'Ráfaga Imparable', icon: '🔥', gift: 'Rosquilla', names: ['rosquilla', 'dona', 'donas', 'rosquillas', 'doughnut', 'donut'], coins: 30, damage: 100_000 },
+  meteoro: { label: 'Puño Meteórico', icon: '☄️', gift: 'Night Star', ids: [13166], names: ['night star', 'estrella nocturna', 'estrella de la noche'], coins: 199, damage: 600_000 },
+  solar: { label: 'Puño Solar', icon: '☀️', gift: 'Corazón en la mano', ids: [5660, 5924], names: ['corazon en la mano', 'corazon con las manos', 'manos de corazon', 'hand hearts', 'hand heart', 'heart in hand'], coins: 100, damage: 300_000 },
+  rafaga: { label: 'Ráfaga Imparable', icon: '🔥', gift: 'Rosquilla', ids: [5879], names: ['rosquilla', 'dona', 'donas', 'rosquillas', 'doughnut', 'donut'], coins: 30, damage: 100_000 },
 };
 
 // Otros regalos que cuestan lo mismo pero NO lanzan ningún puño. Si en el panel ves uno más, añádelo aquí.
-export const OTHER_GIFTS = ['confetti', 'confeti', 'sunglasses', 'gafas de sol', 'lentes de sol'];
+export const OTHER_GIFTS = ['confetti', 'confeti', 'hearts', 'corazones', 'sunglasses', 'gafas de sol', 'lentes de sol'];
 
 export const norm = (s) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 const WORDS = [['jab', /\bjabs?\b/], ['recto', /\brectos?\b/], ['ganchoCara', /\bganchos?\b.*\bcara\b/], ['ganchoCuerpo', /\bganchos?\b.*\bcuerpo\b/], ['uppercut', /\b(uper ?cuts?|aper ?cuts?)\b/]];
@@ -30,7 +31,7 @@ export function readAttack(text) {
   for (const [k, re] of WORDS) { const m = re.exec(t); if (!m) continue; const end = m.index + m[0].length, i = k.startsWith('gancho') ? m.index + end / 1e4 : m.index; if (i < at) { at = i; best = k; } }
   return best;
 }
-export function readGift(name, coins) {
+export function readGift(name, coins, id) {
   const n = norm(name), E = Object.entries(GIFTS);
-  return (E.find(([, g]) => g.names.includes(n)) ?? (OTHER_GIFTS.includes(n) ? null : E.find(([, g]) => g.coins === +coins)))?.[0] ?? null;
+  return (E.find(([, g]) => g.ids.includes(+id)) ?? E.find(([, g]) => g.names.includes(n)) ?? (OTHER_GIFTS.includes(n) ? null : E.find(([, g]) => g.coins === +coins)))?.[0] ?? null;
 }

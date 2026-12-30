@@ -13,7 +13,7 @@ export async function conectarTikTok(host, on) {
 const persona = (u) => (u?.id && u.id !== '0' && u.displayId ? { id: String(u.id), usuario: u.displayId, nombre: u.nickname ?? '' } : null);
 export function leerComentario(d) { const p = persona(d?.user); return p && d.content ? { msg: d.common?.msgId, ...p, texto: d.content, ...foto(d.user) } : null; }
 const foto = (u) => (u?.avatarThumb?.urlList?.[0] ? { foto: u.avatarThumb.urlList[0] } : {});
-export function leerRegalo(d) { const p = persona(d?.user); return p && { msg: d.common?.msgId, ...p, regalo: d.gift?.name || 'regalo ' + d.giftId, cantidad: Math.max(1, d.repeatCount || 1), monedas: d.gift?.diamondCount || 0, ...foto(d.user) }; }
+export function leerRegalo(d) { const p = persona(d?.user); return p && { msg: d.common?.msgId, ...p, regalo: d.gift?.name || 'regalo ' + d.giftId, regaloId: String(d.giftId ?? ''), cantidad: Math.max(1, d.repeatCount || 1), monedas: d.gift?.diamondCount || 0, ...foto(d.user) }; }
 /** Los regalos en racha (tipo 1) avisan muchas veces con el total acumulado: cuentan al llegar el aviso final.
  *  Si ese aviso no llega (cortes, o TikTok no lo manda), cuentan tras unos segundos de silencio. De cada racha solo se entrega lo que falte. */
 export class Rachas {

@@ -19,7 +19,7 @@ export class TikTokSource extends EventTarget {
     on('estado', (d) => this.set(d.estado, d.detalle));
     const who = (d) => ({ event: d.evento, id: d.id, user: d.usuario, display: d.nombre, photo: d.foto });
     on('comentario', (d) => this.turns.comment({ ...who(d), text: d.texto }));
-    on('regalo', (d) => { const turn = this.turns.gift({ ...who(d), gift: d.regalo, coins: d.monedas, count: d.cantidad }); this.dispatchEvent(new CustomEvent('gift', { detail: { ...d, turn } })); });
+    on('regalo', (d) => { const turn = this.turns.gift({ ...who(d), gift: d.regalo, giftId: d.regaloId, coins: d.monedas, count: d.cantidad }); this.dispatchEvent(new CustomEvent('gift', { detail: { ...d, turn } })); });
     es.onerror = () => { if (this.es !== es) return; this.set('conectando', 'Se cortó la conexión con el servidor; reintentando'); if (es.readyState === EventSource.CLOSED) this.retry = setTimeout(() => this.start(), 5000); };
   }
   stop() { clearTimeout(this.retry); clearInterval(this.watch); this.es?.close(); this.es = null; this.set('apagado'); }

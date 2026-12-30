@@ -15,8 +15,8 @@ export class Turns extends EventTarget {
     const i = p.demo ? -1 : this.normal.findIndex((t) => t.demo); if (i < 0) this.normal.push(turn); else this.normal.splice(i, 0, turn); this.changed(); return turn;
   }
   /** Regalo → cola prioritaria. Un combo de N regalos vale N turnos seguidos, uno por uno. */
-  gift({ event, gift, coins, count = 1, ...who }) {
-    const move = readGift(gift, coins); if (!move) return null; const p = this.person(who); if (!p || this.repeated(event)) return null; const g = GIFTS[move];
+  gift({ event, gift, giftId, coins, count = 1, ...who }) {
+    const move = readGift(gift, coins, giftId); if (!move) return null; const p = this.person(who); if (!p || this.repeated(event)) return null; const g = GIFTS[move];
     const total = Math.max(1, Math.floor(+count) || 1), turn = { ...p, kind: 'gift', move, label: g.label, damage: g.damage, total, left: total }; this.priority.push(turn); this.changed(); return turn;
   }
   /** Siguiente turno: primero los regalos, en orden de llegada; después los comentarios, en orden de llegada. */
