@@ -6,12 +6,25 @@ export class Sound {
     if (!this.ctx) {
       const C = window.AudioContext || window.webkitAudioContext; if (!C) return; try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* no disponible */ }
       const c = (this.ctx = new C()); this.master = c.createGain(); this.master.gain.value = this.on ? 0.85 : 0; const k = c.createDynamicsCompressor(); k.threshold.value = -14; k.ratio.value = 5; this.master.connect(k).connect(c.destination);
-      this.mus = c.createGain(); this.mus.gain.value = 0.22; this.mus.connect(this.master); this.sfx = c.createGain(); this.sfx.connect(this.master); this.crowdBus = c.createGain(); this.crowdBus.gain.value = 0.8; this.crowdBus.connect(this.master);
+      this.mus = c.createGain(); this.mus.gain.value = 0.22; this.mus.connect(this.master); this.ear = c.createAnalyser(); this.ear.fftSize = 2048; k.connect(this.ear); this.sfx = c.createGain(); this.sfx.connect(this.master); this.crowdBus = c.createGain(); this.crowdBus.gain.value = 0.8; this.crowdBus.connect(this.master);
       const n = c.sampleRate * 2, b = (this.noiseB = c.createBuffer(1, n, c.sampleRate)), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
-      this.next = c.currentTime + 0.1; this.step = 0; this.musicOn = true; for (const [n, b] of Object.entries(this.songs ?? {})) c.decodeAudioData(b).then((x) => (this.songs[n] = x)).catch(() => { delete this.songs[n]; });
+      this.next = c.currentTime + 0.1; this.step = 0; this.musicOn = true; this.mute = this.lost = 0; this.seen = -1; c.onstatechange = () => { if (this.ctx === c && c.state !== 'running') this.revive(); }; this.guard ??= setInterval(() => this.check(), 1000); for (const [n, b] of Object.entries(this.songs ?? {})) if (b instanceof ArrayBuffer) c.decodeAudioData(b.slice(0)).then((x) => (this.songs[n] = x)).catch(() => {});
     }
-    if (this.ctx.state !== 'running') this.ctx.resume();
+    if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
   }
+  /** El sonido debería estar sonando: hay contexto, no está silenciado, ni en pausa, ni la página oculta. */
+  get due() { return !!this.ctx && this.on && this.want !== false && !document.hidden; }
+  revive() { if (this.due && this.ctx.state !== 'running') this.ctx.resume().catch(() => {}); }
+  /** Vigilante, una vez por segundo: una llamada u otra app pueden cortar el audio, o dejarlo «en marcha» pero mudo. */
+  check() {
+    if (!this.due) { this.mute = this.lost = 0; this.alert(false); return; } const c = this.ctx;
+    if (c.state !== 'running') { this.revive(); if (++this.lost % 5 === 0) this.rebuild(); else if (this.lost > 2) this.alert(true); return; }
+    this.lost = 0; this.alert(false); const d = (this.earD ??= new Float32Array(2048)); this.ear.getFloatTimeDomainData(d); let peak = 0; for (const x of d) if (!(Math.abs(x) <= peak)) peak = Math.abs(x);   // NaN también se detecta
+    const dead = c.currentTime === this.seen || !(peak > 1e-6); this.seen = c.currentTime; this.mute = dead ? this.mute + 1 : 0; if (this.mute >= 5) this.rebuild();
+  }
+  /** Motor de audio nuevo, conservando los temas ya cargados. */
+  rebuild() { const c = this.ctx, lost = this.lost; this.ctx = this.cur = null; if (c) { c.onstatechange = null; c.close().catch(() => {}); } this.unlock(); this.lost = lost; }
+  alert(v) { if (v !== !!this.warned) { this.warned = v; this.onalert?.(v); } }
   setOn(v) { this.on = v; if (this.ctx) this.master.gain.setTargetAtTime(v ? 0.85 : 0, this.ctx.currentTime, 0.03); }
   get ok() { return this.ctx && this.ctx.state === 'running'; }
   tone(f0, f1, dur, { type = 'sine', g = 0.3, at = 0, a = 0.005, bus = this.sfx, vib = 0, q = 0 } = {}) {
@@ -46,6 +59,7 @@ export class Sound {
   duck(v) { if (this.ctx) this.mus.gain.setTargetAtTime(v ? 0.035 : 0.22, this.ctx.currentTime, 0.15); }
   /** Base musical de pelea: bombo, caja, bajo y riff en menor. Se agenda por adelantado. */
   update(running) {
+    this.want = running;
     if (!this.ok || !this.on || !running) { if (this.ctx) this.next = this.ctx.currentTime + 0.1; return; } const c = this.ctx, sp = 60 / 128 / 4; if (this.next < c.currentTime - 0.2) this.next = c.currentTime + 0.05;
     while (this.next < c.currentTime + 0.14) {
       const s = this.step % 64, i = s % 16, bar = s >> 4, at = Math.max(0, this.next - c.currentTime), root = [55, 55, 43.65, 49][bar], B = { bus: this.mus, at };

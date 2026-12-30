@@ -77,6 +77,7 @@ button,input{font:inherit;color:inherit}
 #hud.over :is(#llegan,#life,#menu,#how,#next,#tag,#title,#combo){visibility:hidden}
 #toast{position:absolute;left:50%;bottom:calc(11cqh + env(safe-area-inset-bottom));transform:translate(-50%,2cqh);background:var(--ink);color:#fff;font-weight:700;font-size:16px;line-height:1.25;border-radius:14px;padding:10px 16px;opacity:0;transition:.25s;pointer-events:none;width:max-content;max-width:86%;text-align:center}
 #toast.on{opacity:1;transform:translate(-50%,0)}
+#mudo{position:absolute;left:14px;bottom:calc(20px + env(safe-area-inset-bottom));border:0;border-radius:22px;padding:10px 16px;background:var(--coral);color:#fff;font-weight:800;font-size:16px;cursor:pointer;display:none}.play #mudo.on{display:block}
 #gear{position:absolute;right:14px;bottom:calc(16px + env(safe-area-inset-bottom));width:52px;height:52px;border-radius:50%;border:3px solid var(--cream);background:var(--ink);color:var(--cream);display:none;place-items:center;cursor:pointer}
 .play #gear{display:grid}
 /* ---- inicio */

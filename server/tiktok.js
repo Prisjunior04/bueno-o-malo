@@ -5,10 +5,14 @@ export async function conectarTikTok(host, on) {
   const c = new TikTokLiveConnection(host, { ...(process.env.EULER_API_KEY && { apiKey: process.env.EULER_API_KEY }) });
   // Al conectar (o reconectar) TikTok manda un lote con lo último del chat: se aprovechan los comentarios recientes; los regalos no, para no contarlos dos veces.
   c.on('chat', (d) => { if (!c.isConnecting || reciente(d)) on.comentario(leerComentario(d)); }); const rachas = MEMORIA.get(host) ?? new Rachas(); rachas.entregar = (d) => on.regalo(d); MEMORIA.set(host, rachas); if (MEMORIA.size > 50) MEMORIA.delete(MEMORIA.keys().next().value); c.on('gift', (d) => { if (!c.isConnecting) rachas.llega(d); });
+  // comentarios que llegan pero no se pueden leer: la librería los calla; aquí quedan escritos en el registro de Render
+  c.on('websocketConnected', (ws) => ws.on('protoMessageFetchResult', (r) => { for (const m of r.messages ?? []) if (m.method === 'WebcastChatMessage' && (m.decodeError || !leerComentario(m.decodedData?.data))) console.error(`TikTok @${host}: comentario ilegible:`, String(m.decodeError?.message ?? 'sin usuario o sin texto').slice(0, 200)); }));
   // 4 = suspendido un momento: no se da por terminado; si la conexión cae, ya avisa «disconnected»
   c.on('streamEnd', (e) => { if (e?.action !== 4 && !c.isConnecting) { rachas.cerrar(); on.fin('terminado'); } }); c.on('disconnected', () => { rachas.cerrar(); on.fin('conectando'); }); c.on('error', (e) => console.error('TikTok:', e?.info ?? e?.message ?? e));
-  try { await c.connect(); } catch (e) { if (e instanceof UserOfflineError) e.estado = 'sin_live'; throw e; }
-  return () => { rachas.cerrar(); c.disconnect(); };
+  // TikTok manda datos sin parar aunque nadie escriba: si calla 90 s la conexión está muerta (aunque diga «conectado») y se abre otra
+  let oido = Date.now(); c.on('websocketData', () => { oido = Date.now(); }); const vigia = setInterval(() => { if (c.isConnected && Date.now() - oido > 90000) { oido = Date.now(); console.error(`TikTok @${host}: 90 s sin datos, se reconecta`); c.disconnect(); } }, 10000); vigia.unref(); c.on('disconnected', () => clearInterval(vigia));
+  try { await c.connect(); oido = Date.now(); } catch (e) { clearInterval(vigia); if (e instanceof UserOfflineError) e.estado = 'sin_live'; throw e; }
+  return () => { clearInterval(vigia); rachas.cerrar(); c.disconnect(); };
 }
 // displayId es el @usuario; id es el identificador numérico que no cambia aunque la persona cambie de @.
 // Si TikTok no manda el @, se usa el nombre visible: nadie se queda sin salir por un dato que falta.

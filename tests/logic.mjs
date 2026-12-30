@@ -33,6 +33,7 @@ await t('regalos con el protocolo real de TikTok: racha, sin fin de racha, recon
   R.llega(real({ gift: dona, groupId: '3', repeatCount: 2 })); R.cerrar(); R.llega(real({ gift: dona, groupId: '3', repeatCount: 2, repeatEnd: 1 })); await wait(90); assert.equal(out.length, 4);
   R.llega(real({ gift: { name: 'Night Star', type: 2, diamondCount: 199 }, giftId: '1', repeatCount: 1 })); assert.deepEqual(out[4], ['leo_x', 'Night Star', 1]);
   const c = leerComentario(msj('WebcastChatMessage', { common: { msgId: '500' }, user: { id: '8', displayId: 'eva', nickname: 'Eva' }, content: 'Gancho a la cara!!' })); assert.equal(c.usuario, 'eva'); assert.equal(readAttack(c.texto), 'ganchoCara');
+  for (const followStatus of ['0', '1', '2']) { const d = msj('WebcastChatMessage', { common: { msgId: '60' + followStatus }, user: { id: '9' + followStatus, displayId: 'v' + followStatus, followInfo: lleno('FollowInfo', { followStatus }) }, content: 'Jab' }); assert.equal(String(d.user.followInfo.followStatus), followStatus); const q = new Turns(), x = leerComentario(d); assert.equal(q.comment({ event: x.msg, id: x.id, user: x.usuario, text: x.texto })?.move, 'jab'); }   // da igual si sigue o no la cuenta
 });
 await t('servidor: clave, archivos, LIVE sin duplicados y recuperación tras un corte', async () => {
   let on; const s = crearServidor({ clave: 'k', conectar: async (h, o) => ((on = o), () => {}) }); await new Promise((r) => s.listen(0, r)); const B = 'http://127.0.0.1:' + s.address().port;

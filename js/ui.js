@@ -26,16 +26,17 @@ export class UI {
     const open = (o) => { B.toggle('open', o); $('gear').setAttribute('aria-expanded', o); }; $('gear').onclick = () => open(true); $('p-close').onclick = () => open(false);
     $('f-add').onsubmit = (e) => { e.preventDefault(); const t = turns.comment({ user: $('i-name').value || 'prueba', text: $('i-text').value }); if (!t) return this.toast('Ese comentario no pide ningún golpe'); $('i-text').value = ''; document.activeElement?.blur(); this.toast(`${t.name}: ${t.label}, en cola`); };
     $('g-row').append(...Object.entries(GIFTS).map(([k, g]) => { const b = el('button', g.label, { type: 'button' }); b.dataset.gift = k; b.append(el('small', `${g.gift} · −${num(g.damage)}`)); b.onclick = () => { turns.gift({ user: $('i-name').value || 'prueba', gift: g.gift, coins: g.coins, demo: true }); this.toast(`${g.label} en cola`); }; return b; }));
-    $('b-pause').onclick = () => { st.paused = !st.paused; $('b-pause').textContent = st.paused ? 'Continuar' : 'Pausar'; $('b-pause').setAttribute('aria-pressed', st.paused); if (sound.ctx) st.paused ? sound.ctx.suspend() : sound.ctx.resume(); };
+    $('b-pause').onclick = () => { st.paused = !st.paused; $('b-pause').textContent = st.paused ? 'Continuar' : 'Pausar'; $('b-pause').setAttribute('aria-pressed', st.paused); sound.want = !st.paused; if (sound.ctx) st.paused ? sound.ctx.suspend() : sound.unlock(); };
     $('b-new').onclick = () => { if (!match.over && match.life < match.max && !this.sure) { this.sure = setTimeout(() => { this.sure = 0; $('b-new').textContent = 'Nueva partida'; }, 3500); $('b-new').textContent = 'Toca otra vez para reiniciar'; return; } clearTimeout(this.sure); this.sure = 0; $('b-new').textContent = 'Nueva partida'; director.restart(); this.toast('Partida nueva: vida completa'); };
     $('b-sound').onclick = () => { sound.setOn(!sound.on); $('b-sound').textContent = sound.on ? 'Silenciar' : 'Activar sonido'; $('b-sound').setAttribute('aria-pressed', !sound.on); };
     $('i-demo').onchange = (e) => { if (e.target.checked) demo.start(turns); else { demo.stop(); turns.dropDemo(); } };
-    $('b-full').onclick = () => this.full(true); let tap = 0; box.addEventListener('pointerup', () => { sound.ctx && !st.paused && sound.unlock(); const t = performance.now(); if (B.contains('clean') && t - tap < 380) this.full(false); tap = t; });
+    $('b-full').onclick = () => this.full(true); let tap = 0; const oir = () => { if (sound.ctx && !st.paused) sound.unlock(); }; for (const e of ['pointerup', 'touchend', 'keydown']) document.addEventListener(e, oir, true); for (const e of ['focus', 'pageshow']) addEventListener(e, oir); sound.onalert = (v) => $('mudo').classList.toggle('on', v);
+    box.addEventListener('pointerup', () => { const t = performance.now(); if (B.contains('clean') && t - tap < 380) this.full(false); tap = t; });
     for (const e of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(e, () => { if (!(document.fullscreenElement || document.webkitFullscreenElement) && this.native) { this.native = false; B.remove('clean'); } });
     let due = false; const later = () => { if (due) return; due = true; setTimeout(() => { due = false; this.list(); }, 120); }; turns.addEventListener('change', later); this.list(); this.live(); setInterval(() => hud.classList.toggle('lista', $('next').classList.contains('on') && !hud.classList.contains('lista')), 5000);   // se turnan: qué comentar / quién va a golpear
     document.addEventListener('visibilitychange', () => { if (!document.hidden && st.running) { this.wake(); if (sound.ctx && !st.paused) sound.ctx.resume(); } });
   }
-  ready(go) { const b = $('play'); b.disabled = false; b.onclick = () => { this.sound.unlock(); document.body.classList.add('play'); this.wake(); go(); }; }
+  ready(go) { const b = $('play'); b.disabled = false; b.onclick = () => { this.sound.unlock(); document.body.classList.add('play'); this.wake(); go(); }; if (this.tiktok.auto) this.tiktok.start(); }   // si ya estabas en LIVE, se reconecta sola al abrir
   list() {
     const q = this.turns, g = q.gifts, c = q.comments; $('l-queue').textContent = [g && `${num(g)} ${g === 1 ? 'regalo' : 'regalos'} en espera`, c && `${num(c)} ${c === 1 ? 'comentario' : 'comentarios'} en cola`].filter(Boolean).join('  ·  ');
     // próximos en golpear: los regalos primero, con aro dorado y su icono
@@ -56,7 +57,7 @@ export class UI {
     const go = $('t-go'), fail = (m) => { $('t-state').textContent = m; $('t-state').className = 'error'; $('t-state').scrollIntoView({ block: 'center', behavior: 'smooth' }); };
     $('f-live').noValidate = true;
     $('f-live').onsubmit = async (e) => {
-      e.preventDefault(); if (t.state !== 'apagado') return t.stop();
+      e.preventDefault(); if (t.state !== 'apagado') return t.quit();
       let base = $('t-base').value.trim() || (location.hostname.endsWith('github.io') ? '' : location.origin); if (base && !/^https?:\/\//i.test(base)) base = 'https://' + base;
       $('t-base').value = base; document.activeElement?.blur(); t.config({ base, key: $('t-key').value, host: $('t-host').value });
       if (!t.base) { $('f-live').querySelector('details').open = true; return fail('Falta la dirección de tu servidor.'); }
