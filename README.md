@@ -26,7 +26,7 @@ HTML + CSS + JavaScript con módulos y three.js, sin compilación: se publica ta
 | `js/director.js` | Secuencia de cada golpe y regalo, reconstrucción y derrota |
 | `js/fighter.js` · `js/world.js` | Luchadores (cara, ropa, fractura) · montañas, bosque, hierba y cielo |
 | `js/fx.js` · `js/post.js` | Partículas y energía · brillo, color, desenfoque, refracción y fotograma de impacto |
-| `js/epic.js` | Puño Meteórico y Puño Solar: puño de roca, cráter, fuego volumétrico, capa simulada, hongo y escenario de anime |
+| `js/epic.js` | Puño Meteórico y Puño Solar: puño de energía roja, fuego volumétrico, capa simulada, hongo y escenario de anime |
 | `assets/audio/` | Tema original de cada regalo grande (8 s; el golpe cae en 4,8 s) |
 | `js/camera.js` · `js/audio.js` · `js/ui.js` | Planos · sonido sintetizado · marcadores y panel |
 | `js/sources/tiktok.js` · `js/sources/demo.js` | LIVE real a través del servidor · comentarios ficticios `@demo_…` |

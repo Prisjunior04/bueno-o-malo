@@ -27,7 +27,7 @@ async function boot() {
   bar.style.transform = 'scaleX(1)'; say.textContent = 'Preparando la pelea…'; await new Promise((r) => setTimeout(r, 30));
 
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(42, 0.5625, 0.25, 2600), post = new Post(renderer), sound = new Sound(), turns = new Turns(), match = new Match(), tiktok = new TikTokSource(turns);
-  const world = new World(R[1], R[2], R[3], scene, renderer), fx = new Fx(scene, R[0]), cam = new CamRig(camera), director = new Director({ gltf: R[0], clips: R[5].animations, scene, world, fx, cam, post, sound, turns, match }), demo = new DemoSource(); const epic = (director.epic = new Epic(scene, R[5], R[4], fx, director.guest)); sound.songs = { solar: R[6][0], meteoro: R[6][1] }; director.hero.outline(); director.guest.outline();
+  const world = new World(R[1], R[2], R[3], scene, renderer), fx = new Fx(scene, R[0]), cam = new CamRig(camera), director = new Director({ gltf: R[0], clips: R[5].animations, scene, world, fx, cam, post, sound, turns, match }), demo = new DemoSource(); director.epic = new Epic(scene, R[5], R[4], fx, director.guest); sound.songs = { solar: R[6][0], meteoro: R[6][1] }; director.hero.outline(); director.guest.outline();
   const st = { running: false, paused: false, level: 0, frames: 0, time: 0, bad: 0 };
 
   const box = $('#stage'); let W = 0, H = 0;
@@ -38,12 +38,9 @@ async function boot() {
   if (params.has('q')) { st.level = Math.min(LEVELS.length - 1, +params.get('q') || 0); st.lock = true; }
   resize(); new ResizeObserver(resize).observe(box);
 
-  const zoom = $('#zoom'), step = (dt) => { if (!st.paused) director.update(dt); };
+  const step = (dt) => { if (!st.paused) director.update(dt); };
   const draw = () => {
     renderer.info.reset(); post.render(scene, camera); ui.follow();
-    if (director.zoom) { const r = { x: zoom.offsetLeft + zoom.clientLeft, y: zoom.offsetTop + zoom.clientTop, w: zoom.clientWidth, h: zoom.clientHeight }, c = director.zoomCam; c.aspect = r.w / r.h; c.updateProjectionMatrix(); const P = [fx.light.mesh, fx.smoke.mesh, epic.fire.mesh], V = P.map((m) => m.visible);
-      for (const m of P) m.visible = false;   // la cámara del recuadro atravesaría el rastro y taparía al corredor
-      post.inset(scene, c, r, H); P.forEach((m, i) => (m.visible = V[i])); }
   };
   let lastT = 0; const loop = (now) => {
     requestAnimationFrame(loop); if (!st.running || document.hidden) { lastT = now; return; } const raw = (now - lastT) / 1000; lastT = now; step(Math.min(0.05, raw)); draw(); sound.update(!st.paused);
@@ -54,6 +51,6 @@ async function boot() {
   // compila todos los materiales antes de empezar: sin tirones en el primer regalo
   step(0.016); const vis = []; scene.traverse((o) => { if (!o.visible) { o.visible = true; vis.push(o); } }); try { await renderer.compileAsync(scene, camera); } catch { /* se compilará al vuelo */ } draw(); vis.forEach((o) => (o.visible = false)); draw();
   director.start(); demo.start(turns);
-  window.__game = { step, draw, st, director, world, cam, fx, epic, turns, match, demo, tiktok, renderer, post, T, applyQuality, sound, ui, scene }; document.body.classList.add('ready'); say.textContent = ''; ui.ready(() => { st.running = true; }); if (params.has('test')) document.body.classList.add('play'); requestAnimationFrame(loop); window.__ready = true;
+  window.__game = { step, draw, st, director, world, cam, fx, epic: director.epic, turns, match, demo, tiktok, renderer, post, T, applyQuality, sound, ui, scene }; document.body.classList.add('ready'); say.textContent = ''; ui.ready(() => { st.running = true; }); if (params.has('test')) document.body.classList.add('play'); requestAnimationFrame(loop); window.__ready = true;
 }
 boot();
