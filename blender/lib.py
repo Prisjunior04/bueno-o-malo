@@ -13,6 +13,9 @@ def spow(x, e): return math.copysign(abs(x) ** e, x)
 def reset():
     bpy.ops.wm.read_factory_settings(use_empty=True)
 
+# articulaciones del luchador (lado izquierdo)
+SH, EL, WR, HP, KN, AN = V((.375,0,1.36)), V((.375,0,1.06)), V((.375,0,.79)), V((.135,0,.80)), V((.135,0,.45)), V((.135,0,.10))
+
 class MB:
     """Acumulador de malla: vertices, caras, uv, region y pesos."""
     def __init__(s): s.v, s.f, s.uv, s.reg, s.w = [], [], [], [], []
@@ -359,3 +362,26 @@ def export(path, anim=False, sel=None):
               export_normals=True, export_materials='EXPORT', export_image_format='NONE', export_vertex_color='ACTIVE')
     if anim: kw.update(export_animation_mode='NLA_TRACKS', export_force_sampling=False, export_optimize_animation_size=True, export_def_bones=False)
     bpy.ops.export_scene.gltf(**kw)
+
+def shatter(geo, reg, n, inner):
+    """corta una malla cerrada en n trozos cerrados; las caras del corte llevan la región `inner`"""
+    bm = bmesh.new(); vs = [bm.verts.new(v) for v in geo[0]]
+    for f in geo[1]:
+        if len(set(f)) == len(f):
+            try: bm.faces.new([vs[i] for i in f])
+            except ValueError: pass
+    bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-4); bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    for f in bm.faces: f.material_index = reg
+    size = lambda b: max((max(v.co[i] for v in b.verts)-min(v.co[i] for v in b.verts)) for i in range(3)) if b.verts else 0
+    bits = [bm]
+    while len(bits) < n:
+        bits.sort(key=size); b = bits.pop(); c = sum((v.co for v in b.verts), V((0,0,0)))/len(b.verts)
+        ext = [max(v.co[i] for v in b.verts)-min(v.co[i] for v in b.verts) for i in range(3)]; ax = V([x*x*random.uniform(.6,1.4) for x in ext]).normalized()
+        no = (ax + V([random.uniform(-.45,.45) for _ in range(3)])).normalized(); out = []
+        for sgn in (1, -1):
+            q = b.copy(); r = bmesh.ops.bisect_plane(q, geom=q.verts[:]+q.edges[:]+q.faces[:], dist=1e-5, plane_co=c, plane_no=no*sgn, clear_inner=True)
+            ed = [x for x in r['geom_cut'] if isinstance(x, bmesh.types.BMEdge)]
+            for f in bmesh.ops.edgeloop_fill(q, edges=ed)['faces']: f.material_index = inner
+            if q.faces: bmesh.ops.recalc_face_normals(q, faces=q.faces[:]); out.append(q)
+        b.free(); bits += out
+    return bits

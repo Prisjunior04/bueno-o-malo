@@ -1,4 +1,4 @@
-// Sonido 100 % sintetizado con Web Audio (sin archivos ni licencias de terceros).
+// Efectos sintetizados con Web Audio y los dos temas de los regalos (música original, sin licencias de terceros).
 export class Sound {
   constructor() { this.on = true; this.ctx = null; this.musicOn = false; }
   /** Debe llamarse desde un toque del usuario (requisito de Safari). */
@@ -8,7 +8,7 @@ export class Sound {
       const c = (this.ctx = new C()); this.master = c.createGain(); this.master.gain.value = this.on ? 0.85 : 0; const k = c.createDynamicsCompressor(); k.threshold.value = -14; k.ratio.value = 5; this.master.connect(k).connect(c.destination);
       this.mus = c.createGain(); this.mus.gain.value = 0.22; this.mus.connect(this.master); this.sfx = c.createGain(); this.sfx.connect(this.master); this.crowdBus = c.createGain(); this.crowdBus.gain.value = 0.8; this.crowdBus.connect(this.master);
       const n = c.sampleRate * 2, b = (this.noiseB = c.createBuffer(1, n, c.sampleRate)), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
-      this.next = c.currentTime + 0.1; this.step = 0; this.musicOn = true;
+      this.next = c.currentTime + 0.1; this.step = 0; this.musicOn = true; for (const [n, b] of Object.entries(this.songs ?? {})) c.decodeAudioData(b).then((x) => (this.songs[n] = x)).catch(() => { delete this.songs[n]; });
     }
     if (this.ctx.state !== 'running') this.ctx.resume();
   }
@@ -26,17 +26,23 @@ export class Sound {
   s_whoosh(k = 1, at = 0) { this.noise(0.22, { f: 350, f1: 2600, g: 0.22 * k, q: 1.1, a: 0.09, at: Math.max(0, at) }); }
   s_punch(k = 1) { this.tone(190, 42, 0.17 + 0.08 * k, { g: 0.75 * k + 0.2, a: 0.001 }); this.noise(0.05, { f: 2300, f1: 700, g: 0.55, q: 0.6, a: 0.001 }); this.noise(0.13, { f: 480, f1: 160, g: 0.5 * k, q: 0.8, a: 0.001 }); }
   s_rapid(n) { const p = 1 + (n % 5) * 0.07; this.tone(230 * p, 70, 0.07, { g: 0.42, a: 0.001 }); this.noise(0.045, { f: 1700 * p, f1: 600, g: 0.34, q: 0.7, a: 0.001 }); }
+  s_heart() { for (const t of [0, 0.16]) this.tone(62, 38, 0.2, { g: 0.7, at: t }); }
   s_charge(d = 1.2) { this.tone(70, 420, d, { type: 'sawtooth', g: 0.10, a: d * 0.7, vib: 9, q: 13 }); this.tone(140, 1250, d, { type: 'triangle', g: 0.12, a: d * 0.8 }); this.noise(d, { f: 300, f1: 4200, g: 0.16, q: 1.4, a: d * 0.85 }); }
   s_rocket(d = 2) { this.noise(d, { f: 140, f1: 1900, g: 0.55, q: 0.7, a: d * 0.8 }); this.tone(48, 170, d, { type: 'sawtooth', g: 0.16, a: d * 0.8, vib: 6, q: 21 }); }
   s_giant() { this.tone(60, 34, 0.9, { type: 'sawtooth', g: 0.30, a: 0.04, vib: 5, q: 17 }); this.noise(0.8, { f: 500, f1: 2200, g: 0.35, q: 0.8, a: 0.5 }); this.tone(220, 880, 0.7, { type: 'square', g: 0.05, a: 0.4 }); }
   s_boom(k = 1) { this.tone(140, 24, 1.5 * k, { g: 1.1 * k, a: 0.001 }); this.tone(70, 20, 1.9 * k, { type: 'triangle', g: 0.6 * k, a: 0.002 }); this.noise(1.7 * k, { f: 1500, f1: 60, g: 0.95 * k, q: 0.35, type: 'lowpass', a: 0.002 }); this.noise(0.12, { f: 3800, g: 0.7, q: 0.5, a: 0.001 }); for (let i = 0; i < 12; i++) this.noise(0.05, { f: 700 + Math.random() * 1800, g: 0.14, q: 2, at: 0.25 + Math.random() * 1.0 }); }
   s_sun() { this.s_boom(1.05); [392, 587, 784, 1175].forEach((f, i) => this.tone(f, f * 1.02, 1.8, { type: 'triangle', g: 0.10, a: 0.01 + i * 0.02 })); this.noise(1.6, { f: 5200, f1: 900, g: 0.25, q: 0.6, a: 0.01 }); }
+  s_sun_on() { this.tone(180, 720, 0.4, { type: 'sawtooth', g: 0.12, a: 0.3 }); this.noise(0.45, { f: 900, f1: 6000, g: 0.3, q: 0.8, a: 0.3 }); }
+  s_crack() { for (let i = 0; i < 9; i++) this.noise(0.04, { f: 1800 + Math.random() * 3000, g: 0.4, q: 3, a: 0.001, at: i * 0.04 + Math.random() * 0.02 }); }
   s_appear() { [523, 784, 1047, 1568].forEach((f, i) => this.tone(f, f, 0.5, { g: 0.08, at: i * 0.05, type: 'triangle' })); this.noise(0.4, { f: 700, f1: 5000, g: 0.14, q: 1, a: 0.15 }); }
   s_click(n = 1) { const f = 330 * 2 ** ((n % 13) / 12); this.tone(f, f, 0.10, { type: 'triangle', g: 0.13 }); this.noise(0.03, { f: 1900, g: 0.16, q: 2, a: 0.001 }); }
   s_whole() { [523, 659, 784, 1047, 1319].forEach((f) => this.tone(f, f, 0.8, { type: 'triangle', g: 0.09 })); this.tone(110, 55, 0.4, { g: 0.5 }); }
   s_roar() { this.tone(150, 82, 0.75, { type: 'sawtooth', g: 0.26, a: 0.06, vib: 24, q: 31 }); this.noise(0.7, { f: 620, f1: 380, g: 0.26, q: 1.3, a: 0.06 }); }
   s_cheer() { [[523, 0], [659, 0.09], [784, 0.18], [1047, 0.30]].forEach(([f, t]) => { for (const [m, g, ty] of [[1, 0.10, 'sawtooth'], [0.5, 0.11, 'triangle']]) this.tone(f * m, f * m, 0.24, { type: ty, g, at: t, a: 0.01 }); }); }
   s_defeat() { [[392, 0], [370, 0.45], [349, 0.9], [262, 1.45]].forEach(([f, t], i) => { for (const [m, ty, g] of [[1, 'sawtooth', 0.10], [0.5, 'triangle', 0.22], [1.5, 'triangle', 0.05]]) this.tone(f * m, f * m * (i === 3 ? 0.97 : 1), i === 3 ? 2.6 : 0.5, { type: ty, g, at: t, a: 0.03 }); }); this.tone(60, 28, 2.8, { g: 0.5, at: 1.45 }); }
+  /** Tema propio de un regalo (assets/audio, blender/musica.py): empieza con la animación y su golpe cae en 4,8 s. */
+  song(n) { this.stopSong(0.05); if (!this.ok) return; const b = this.songs?.[n]; if (!b) return; if (b instanceof ArrayBuffer) return; const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = b; g.gain.value = 0.95; s.connect(g).connect(this.master); s.start(); this.cur = { s, g }; }
+  stopSong(d = 0.6) { const c = this.cur; if (!c) return; this.cur = null; const t = this.ctx.currentTime; c.g.gain.setTargetAtTime(0, t, d / 3); c.s.stop(t + d * 2); }
   duck(v) { if (this.ctx) this.mus.gain.setTargetAtTime(v ? 0.035 : 0.22, this.ctx.currentTime, 0.15); }
   /** Base musical de pelea: bombo, caja, bajo y riff en menor. Se agenda por adelantado. */
   update(running) {

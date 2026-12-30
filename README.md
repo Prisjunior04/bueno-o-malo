@@ -14,6 +14,7 @@ HTML + CSS + JavaScript con módulos y three.js, sin compilación: se publica ta
 - Un turno a la vez. Los regalos pasan antes que los comentarios; cada cola respeta el orden de llegada. Un golpe ya empezado siempre termina.
 - Un combo de N regalos son N turnos seguidos.
 - El regalo se reconoce por su nombre y, si el nombre llega en otro idioma, por su precio exacto en monedas.
+- El Puño Meteórico y el Puño Solar duran 8 segundos exactos y llevan su propia música.
 - Tras un regalo el campeón se desintegra y se reconstruye. Con la vida a cero no se reconstruye: la partida se detiene hasta que pulses «Nueva partida».
 - **Todos los números y nombres se cambian en `js/moves.js`.**
 
@@ -24,7 +25,9 @@ HTML + CSS + JavaScript con módulos y three.js, sin compilación: se publica ta
 | `js/queue.js` | Las dos colas, sin duplicados · la vida (único sitio donde se resta) |
 | `js/director.js` | Secuencia de cada golpe y regalo, reconstrucción y derrota |
 | `js/fighter.js` · `js/world.js` | Luchadores (cara, ropa, fractura) · montañas, bosque, hierba y cielo |
-| `js/fx.js` · `js/post.js` | Partículas, energía, puño gigante · brillo, color y desenfoque |
+| `js/fx.js` · `js/post.js` | Partículas y energía · brillo, color, desenfoque, refracción y fotograma de impacto |
+| `js/epic.js` | Puño Meteórico y Puño Solar: puño de roca, cráter, fuego volumétrico, capa simulada, hongo y escenario de anime |
+| `assets/audio/` | Tema original de cada regalo grande (8 s; el golpe cae en 4,8 s) |
 | `js/camera.js` · `js/audio.js` · `js/ui.js` | Planos · sonido sintetizado · marcadores y panel |
 | `js/sources/tiktok.js` · `js/sources/demo.js` | LIVE real a través del servidor · comentarios ficticios `@demo_…` |
 | `server/` | Servidor propio que escucha el LIVE |
@@ -49,12 +52,16 @@ La conexión usa `tiktok-live-connector`, una librería **no oficial**: puede de
 ```sh
 pip install bpy==5.3.1 numpy pillow
 python blender/luchador.py /tmp/luchador.glb
+python blender/epico.py /tmp/epico.glb
+python blender/musica.py assets/audio                # necesita ffmpeg
+python blender/humo.py assets/textures/humo.webp
 python blender/mundo.py /tmp/mundo.glb assets/models/mundo.json assets/textures/cesped.jpg
 npm i @gltf-transform/core @gltf-transform/extensions @gltf-transform/functions meshoptimizer
 node blender/optimize.mjs /tmp/luchador.glb assets/models/luchador.glb
 node blender/optimize.mjs /tmp/mundo.glb assets/models/mundo.glb
+node blender/optimize.mjs /tmp/epico.glb assets/models/epico.glb
 ```
-`data-bytes` en `index.html` es la suma de los dos GLB (barra de carga).
+`data-bytes` en `index.html` es la suma de los tres GLB (barra de carga).
 
 ## Probar
 ```sh
@@ -67,4 +74,4 @@ node tests/smoke.cjs http://localhost:8123/     # juego completo; necesita Playw
 ## Licencias de terceros
 - three.js 0.188 (MIT): `vendor/three.LICENSE`; incluye el decodificador meshoptimizer (MIT).
 - Tipografías Bungee y Baloo 2 (SIL OFL 1.1): `assets/fonts/OFL-*.txt`, recortadas a caracteres latinos.
-- Modelos, texturas, animaciones y sonidos: creados para este proyecto, sin recursos descargados.
+- Modelos, texturas, animaciones, música y sonidos: creados para este proyecto, sin recursos descargados.

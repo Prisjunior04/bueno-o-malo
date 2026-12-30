@@ -36,11 +36,11 @@ button,input{font:inherit;color:inherit}
 #tag{position:absolute;left:0;top:0;display:flex;align-items:center;gap:1.6cqw;max-width:52cqw;padding:.9cqw 2.6cqw .9cqw .9cqw;border-radius:9cqw;background:#fff;color:var(--ink);box-shadow:0 .9cqw 0 rgba(10,12,26,.4);opacity:0;transition:opacity .15s;will-change:transform}
 #tag.on{opacity:1}#tag b{display:block;font-weight:800;font-size:4cqw;line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#tag small{display:block;font-weight:700;font-size:3.1cqw;line-height:1.1;color:#c01d27}
 /* recuadro de la carrera de 1 km */
-#zoom{position:absolute;left:5cqw;top:calc(var(--top) + 17cqw);width:52cqw;height:46cqw;border:1.1cqw solid #ff3a2a;border-radius:3cqw;box-shadow:0 0 6cqw rgba(255,60,30,.65),inset 0 0 3cqw rgba(120,0,0,.5);opacity:0;visibility:hidden}
+#zoom{position:absolute;left:3cqw;top:calc(var(--top) + 15cqw);width:94cqw;height:50cqw;border:1.1cqw solid #ff3a2a;border-radius:3cqw;box-shadow:0 0 6cqw rgba(255,60,30,.65),inset 0 0 3cqw rgba(120,0,0,.5);opacity:0;visibility:hidden}
 #zoom.on{opacity:1;visibility:visible}
 #z-dist{position:absolute;right:2cqw;top:1cqw;font:400 7.4cqw/1 Bungee;font-variant-numeric:tabular-nums;text-shadow:0 .5cqw 0 #6a0a0a}
 #z-who{position:absolute;left:1.4cqw;right:1.4cqw;bottom:1.4cqw;display:flex;align-items:center;gap:1.6cqw}#z-who b{font-weight:800;font-size:4.2cqw;line-height:1.1;text-shadow:0 0 1.5cqw #000,0 .4cqw 0 #000a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#hud.zooming #menu,#hud.gift #how{visibility:hidden}
+#hud.cine #menu,#hud.zooming #menu,#hud.gift #how{visibility:hidden}
 /* título del regalo */
 #title{position:absolute;left:0;right:0;top:71cqh;display:flex;flex-direction:column;align-items:center;text-align:center;padding:0 4cqw;opacity:0}
 #title.on{animation:slam 2.9s both}#title .face{width:15cqw;height:15cqw;font-size:8cqw;border:.9cqw solid #fff}

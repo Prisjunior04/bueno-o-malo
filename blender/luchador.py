@@ -22,7 +22,6 @@ def cone(p, d, r, L, n=8, e=1.):
 
 PARTS = []                               # (hueso, geometría, región)
 def part(b, g, r): PARTS.append((b, g, r))
-SH, EL, WR, HP, KN, AN = V((.375,0,1.36)), V((.375,0,1.06)), V((.375,0,.79)), V((.135,0,.80)), V((.135,0,.45)), V((.135,0,.10))
 part('hips', loft([(.70,.235,.150),(.80,.255,.160),(.93,.235,.148)], .5, .05), SHORTS)
 part('hips', loft([(.885,.246,.158),(.945,.246,.158)], .5, .02), TRIM)
 part('spine', loft([(.90,.215,.132),(1.00,.222,.138),(1.12,.245,.145)], .55, .04), TOP)
@@ -81,31 +80,10 @@ for n, gs in H.items(): OBJ.append(build([('head', g, HAIR) for g in gs], 'hair_
 for n, gs in E.items(): OBJ.append(build([('hips' if n == 'cinturon' else 'head', g, r) for r, g in gs], 'acc_'+n, (HEAD,))[0])
 
 # ---------------------------------------------------------------- fractura: cada parte se corta con planos en trozos cerrados
-def shatter(geo, reg, n):
-    bm = bmesh.new(); vs = [bm.verts.new(v) for v in geo[0]]
-    for f in geo[1]:
-        if len(set(f)) == len(f):
-            try: bm.faces.new([vs[i] for i in f])
-            except ValueError: pass
-    bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-4); bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
-    for f in bm.faces: f.material_index = reg
-    size = lambda b: max((max(v.co[i] for v in b.verts)-min(v.co[i] for v in b.verts)) for i in range(3)) if b.verts else 0
-    bits = [bm]
-    while len(bits) < n:
-        bits.sort(key=size); b = bits.pop(); c = sum((v.co for v in b.verts), V((0,0,0)))/len(b.verts)
-        ext = [max(v.co[i] for v in b.verts)-min(v.co[i] for v in b.verts) for i in range(3)]; ax = V([x*x*random.uniform(.6,1.4) for x in ext]).normalized()
-        no = (ax + V([random.uniform(-.45,.45) for _ in range(3)])).normalized(); out = []
-        for sgn in (1, -1):
-            q = b.copy(); r = bmesh.ops.bisect_plane(q, geom=q.verts[:]+q.edges[:]+q.faces[:], dist=1e-5, plane_co=c, plane_no=no*sgn, clear_inner=True)
-            ed = [x for x in r['geom_cut'] if isinstance(x, bmesh.types.BMEdge)]
-            for f in bmesh.ops.edgeloop_fill(q, edges=ed)['faces']: f.material_index = INNER
-            if q.faces: bmesh.ops.recalc_face_normals(q, faces=q.faces[:]); out.append(q)
-        b.free(); bits += out
-    return bits
 def fract(parts, name, count):
     me_v, me_f, uv, reg, w, cen, sharp = [], [], [], [], [], [], []
     for bone, geo, r in parts:
-        for b in shatter(geo, r, count(bone, r)):
+        for b in shatter(geo, r, count(bone, r), INNER):
             c = sum((v.co for v in b.verts), V((0,0,0)))/len(b.verts); rnd = random.random()
             for f in b.faces:                         # vértices propios por tipo de cara: corte nítido entre piel e interior
                 o = len(me_v); me_v += [v.co.copy() for v in f.verts]; me_f.append(list(range(o, len(me_v)))); reg.append(f.material_index)
@@ -138,65 +116,9 @@ def fist(detail):
 fm = MB(); fm.add(fist(True), GLOVE); f1 = fm.obj('fist', ao=ao_bake(fm, 48, .22, strength=1.5)); f1.data.materials.append(MAT)
 fl = MB(); fl.add(fist(False), GLOVE); f2 = fl.obj('fist_low', ao=ao_bake(fl, 32, .22, strength=1.4)); f2.data.materials.append(MAT)
 
-# ---------------------------------------------------------------- esqueleto
-B = {'hips': (None,(0,0,.82),(0,0,.95)), 'spine': ('hips',(0,0,.95),(0,0,1.10)), 'chest': ('spine',(0,0,1.10),(0,0,1.42)), 'head': ('chest',(0,0,1.46),(0,0,1.90))}
-for s, S in ((1,'.L'),(-1,'.R')):
-    m = lambda p: (p.x*s, p.y, p.z)
-    B['upperarm'+S] = ('chest', m(SH), m(EL)); B['forearm'+S] = ('upperarm'+S, m(EL), m(WR)); B['hand'+S] = ('forearm'+S, m(WR), (WR.x*s,0,WR.z-.2))
-    B['thigh'+S] = ('hips', m(HP), m(KN)); B['shin'+S] = ('thigh'+S, m(KN), m(AN)); B['foot'+S] = ('shin'+S, m(AN), (AN.x*s,-.2,.04))
-arm = armature('rig', B)
+# ---------------------------------------------------------------- esqueleto y animación
+from esqueleto import *
 for o in OBJ: skin(o, arm)
-rig = Rig(arm, {'armL': ('upperarm.L','forearm.L','hand.L',(0,1,0)), 'armR': ('upperarm.R','forearm.R','hand.R',(0,1,0)), 'legL': ('thigh.L','shin.L','foot.L',(0,-1,0)), 'legR': ('thigh.R','shin.R','foot.R',(0,-1,0))})
-
-# ---------------------------------------------------------------- animación
-# Canales en ejes del personaje: posiciones (adelante, izquierda, arriba); giros (cabeceo +adelante, ladeo +izquierda, guiñada +izquierda)
-BASE = dict(P=(0,0,-.075), hp=(.05,0,-.42), sp=(.06,0,.10), ch=(.07,0,.10), hd=(-.02,0,.22), HL=(.37,.15,1.34), HR=(.26,-.15,1.36), EL=(-.2,.45,-1), ER=(-.2,-.45,-1), FL=(.20,.02,0,.05,0), FR=(-.20,-.03,0,-.55,0))
-HERO = {**BASE, 'P': (0,0,-.06), 'HL': (.34,.27,1.20), 'HR': (.26,-.29,1.22), 'FL': (.18,.09,0,.12,0), 'FR': (-.18,-.10,0,-.55,0), 'EL': (-.2,.9,-1), 'ER': (-.2,-.9,-1)}
-def pose(c):
-    w = lambda p: V((p[1], -p[0], p[2])); rot = {'hips': R(*c['hp']), 'spine': R(*c['sp']), 'chest': R(*c['ch']), 'head': R(*c['hd'])}; k = {}
-    for S, s in (('L',1),('R',-1)):
-        k['arm'+S] = (w(c['H'+S]), w(c['E'+S]), None, None); f = c['F'+S]; p = f[4]
-        k['leg'+S] = (V((s*AN.x+f[1], -f[0]-.10*sin(max(0,p))*.6, AN.z+f[2]+.17*sin(max(0,p))+.05*sin(max(0,-p)))), V((sin(f[3])*.9+s*.18, -cos(f[3]), 0)), (R(0,0,f[3]) @ R(p,0,0)), None)
-    return dict(loc=w(c['P']), rot=rot, ik=k)
-def pchip(ks, t, per=None):
-    """interpolación monótona: continua y sin rebotes entre poses"""
-    T = [k[0] for k in ks]; Y = [k[1] for k in ks]
-    if per: T = [T[-1]-per]+T+[T[0]+per]; Y = [Y[-1]]+Y+[Y[0]]
-    if t <= T[0]: return Y[0]
-    if t >= T[-1]: return Y[-1]
-    i = next(i for i in range(len(T)-1) if t < T[i+1]); h = [T[j+1]-T[j] for j in range(len(T)-1)]; out = []
-    for c in range(len(Y[0])):
-        d = [(Y[j+1][c]-Y[j][c])/h[j] for j in range(len(h))]
-        def m(j):
-            if j == 0 or j == len(T)-1: return 0.
-            a, b = d[j-1], d[j]; return 0. if a*b <= 0 else 3*(h[j-1]+h[j])/((2*h[j]+h[j-1])/a+(h[j]+2*h[j-1])/b)
-        s = (t-T[i])/h[i]; s2, s3 = s*s, s*s*s
-        out.append(Y[i][c]*(2*s3-3*s2+1)+h[i]*m(i)*(s3-2*s2+s)+Y[i+1][c]*(3*s2-2*s3)+h[i]*m(i+1)*(s3-s2))
-    return tuple(out)
-CLIPS = {}
-def clip(name, dur, keys, base=BASE, loop=False, fps=30, fx=None, ends=True):
-    """keys: {t: {canal: valor}}; al principio y al final se vuelve a la pose base"""
-    ch = {}
-    for t in sorted(keys):
-        for c, v in keys[t].items(): ch.setdefault(c, []).append((t, v))
-    for c in base:
-        k = ch.setdefault(c, [])
-        if not loop and ends:
-            if not k or k[0][0] > 0: k.insert(0, (0, base[c]))
-            if ends is True and k[-1][0] < dur: k.append((dur, base[c]))
-        elif not k: k.append((0, base[c]))
-    def fn(u):
-        t = u*dur; c = {n: (pchip(k, t, dur if loop else None) if len(k) > 1 else k[0][1]) for n, k in ch.items()}
-        if fx: fx(c, t)
-        return pose(c)
-    CLIPS[name] = dur; rig.bake(name, fn, dur, loop, fps); return fn
-add = lambda a, *b: tuple(x+y for x, y in zip(a, b))
-
-def breathe(T, n, amp=1.):
-    def f(c, t):
-        a = 2*pi*t/T; s, q = sin(a*n), cos(a*n); c['P'] = add(c['P'], .010*sin(a)*amp, .022*sin(a)*amp, .016*s*amp); c['ch'] = add(c['ch'], .025*q, .02*sin(a), .04*sin(a))
-        c['HL'] = add(c['HL'], .012*sin(a), .006*q, .018*s*amp); c['HR'] = add(c['HR'], -.012*sin(a), .006*q, .018*sin(a*n+.6)*amp); c['hd'] = add(c['hd'], -.02*q, .02*sin(a), -.04*sin(a))
-    return f
 clip('idle', 2.0, {}, HERO, True, fx=breathe(2., 3))
 clip('guard', 1.2, {}, BASE, True, fx=breathe(1.2, 2))
 clip('taunt', 2.2, {.35: dict(HR=(.52,-.12,1.30), ch=(-.02,0,.25), hd=(-.12,.10,.05), HL=(.05,.42,1.02)), .60: dict(HR=(.34,-.12,1.42)), .85: dict(HR=(.52,-.12,1.30)), 1.10: dict(HR=(.34,-.12,1.42)), 1.35: dict(HR=(.52,-.12,1.30), hd=(-.12,-.10,.05)), 1.65: dict(HR=(.30,-.24,1.30), HL=(.10,.40,1.05))}, HERO)
@@ -236,11 +158,6 @@ def five(c, t):
     c['hp'] = g((.04,0,-.12*s), BASE['hp']); c['sp'] = g((.03,0,.06*s), BASE['sp']); c['ch'] = g((.02,0,.16*s), BASE['ch']); c['hd'] = g((.03,0,-.10*s), BASE['hd'])
     c['HL'] = g((mid+.10-.12*s,.40,.90), BASE['HL']); c['HR'] = g((mid+.10+.12*s,-.40,.90), BASE['HR'])
 clip('steps5', 2.10, {}, BASE, False, 30, five, ends=False)
-def shiver(a, hz, t0=0):
-    def f(c, t):
-        k = a*sstep(t0, t0+.5, t); c['HR'] = add(c['HR'], k*sin(t*hz), k*cos(t*hz*1.3), k*sin(t*hz*.8+1)); c['ch'] = add(c['ch'], k*.5*sin(t*hz*1.1), 0, k*.5*cos(t*hz)); c['P'] = add(c['P'], 0, 0, k*.4*sin(t*hz*.9))
-    return f
-CH = dict(P=(-.12,-.04,-.27), hp=(.10,0,-.75), sp=(.08,0,-.15), ch=(.10,0,-.38), hd=(-.10,0,1.05), HR=(-.22,-.36,1.02), ER=(-1,-.5,.1), HL=(.58,.10,1.32), EL=(-.1,.8,-.7), FL=(.34,.04,0,.08,0), FR=(-.34,-.06,0,-.85,0))
 clip('charge', 1.40, {.55: CH, 1.40: {**CH, 'P': (-.15,-.04,-.30), 'HR': (-.27,-.37,1.05)}}, fx=shiver(.012, 62, .4), ends='start')
 LU = dict(P=(.42,.02,-.24), hp=(.18,0,.30), sp=(.10,0,.18), ch=(.14,0,.42), hd=(-.22,0,-.72), HR=(1.16,.01,1.52), ER=(-.2,-.8,-.8), HL=(.12,.38,1.16), EL=(-1,.6,-.3), FL=(.62,.03,0,.08,0), FR=(-.34,-.05,0,.05,.95))
 clip('solarPunch', 1.50, {0: {**CH, 'P': (-.15,-.04,-.30), 'HR': (-.27,-.37,1.05)}, .10: dict(HR=(.10,-.34,1.20), P=(.06,0,-.28), hp=(.14,0,-.2), FL=(.52,.03,.05,.08,-.2)), .18: LU, .75: {**LU, 'P': (.44,.02,-.25)}, 1.10: dict(HR=(.40,-.15,1.38), FL=(.36,.02,.04,.05,0), P=(.12,0,-.12), hp=(.06,0,-.2), FR=(-.26,-.03,0,-.4,.3))})
