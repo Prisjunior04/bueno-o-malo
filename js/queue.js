@@ -12,7 +12,7 @@ export class Turns extends EventTarget {
     const move = readAttack(text); if (!move) return null; const p = this.person(who); if (!p || this.repeated(event)) return null;
     const turn = { ...p, kind: 'comment', move, label: ATTACKS[move].label, damage: HIT_DAMAGE };
     // las personas reales pasan por delante de los participantes ficticios
-    const i = p.demo ? -1 : this.normal.findIndex((t) => t.demo); if (i < 0) this.normal.push(turn); else this.normal.splice(i, 0, turn); this.changed(); return turn;
+    const i = p.demo ? -1 : this.normal.findIndex((t) => t.demo); if (i < 0) this.normal.push(turn); else this.normal.splice(i, 0, turn); this.changed(); if (!p.demo) this.dispatchEvent(new CustomEvent('entra', { detail: { turn, puesto: this.gifts + this.normal.indexOf(turn) + 1 } })); return turn;
   }
   /** Regalo → cola prioritaria. Un combo de N regalos vale N turnos seguidos, uno por uno. */
   gift({ event, gift, giftId, coins, count = 1, ...who }) {

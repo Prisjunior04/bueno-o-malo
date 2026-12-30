@@ -2,15 +2,19 @@
 const MEMORIA = new Map();   // rachas de cada LIVE: sobreviven a una reconexión para no contar dos veces
 export async function conectarTikTok(host, on) {
   const { TikTokLiveConnection, UserOfflineError } = await import('tiktok-live-connector');
-  const c = new TikTokLiveConnection(host, { processInitialData: false, ...(process.env.EULER_API_KEY && { apiKey: process.env.EULER_API_KEY }) });
-  c.on('chat', (d) => on.comentario(leerComentario(d))); const rachas = MEMORIA.get(host) ?? new Rachas(); rachas.entregar = (d) => on.regalo(d); MEMORIA.set(host, rachas); if (MEMORIA.size > 50) MEMORIA.delete(MEMORIA.keys().next().value); c.on('gift', (d) => rachas.llega(d));
+  const c = new TikTokLiveConnection(host, { ...(process.env.EULER_API_KEY && { apiKey: process.env.EULER_API_KEY }) });
+  // Al conectar (o reconectar) TikTok manda un lote con lo último del chat: se aprovechan los comentarios recientes; los regalos no, para no contarlos dos veces.
+  c.on('chat', (d) => { if (!c.isConnecting || reciente(d)) on.comentario(leerComentario(d)); }); const rachas = MEMORIA.get(host) ?? new Rachas(); rachas.entregar = (d) => on.regalo(d); MEMORIA.set(host, rachas); if (MEMORIA.size > 50) MEMORIA.delete(MEMORIA.keys().next().value); c.on('gift', (d) => { if (!c.isConnecting) rachas.llega(d); });
   // 4 = suspendido un momento: no se da por terminado; si la conexión cae, ya avisa «disconnected»
-  c.on('streamEnd', (e) => { if (e?.action !== 4) { rachas.cerrar(); on.fin('terminado'); } }); c.on('disconnected', () => { rachas.cerrar(); on.fin('conectando'); }); c.on('error', (e) => console.error('TikTok:', e?.info ?? e?.message ?? e));
+  c.on('streamEnd', (e) => { if (e?.action !== 4 && !c.isConnecting) { rachas.cerrar(); on.fin('terminado'); } }); c.on('disconnected', () => { rachas.cerrar(); on.fin('conectando'); }); c.on('error', (e) => console.error('TikTok:', e?.info ?? e?.message ?? e));
   try { await c.connect(); } catch (e) { if (e instanceof UserOfflineError) e.estado = 'sin_live'; throw e; }
   return () => { rachas.cerrar(); c.disconnect(); };
 }
 // displayId es el @usuario; id es el identificador numérico que no cambia aunque la persona cambie de @.
-const persona = (u) => (u?.id && u.id !== '0' && u.displayId ? { id: String(u.id), usuario: u.displayId, nombre: u.nickname ?? '' } : null);
+// Si TikTok no manda el @, se usa el nombre visible: nadie se queda sin salir por un dato que falta.
+const persona = (u) => { const usuario = u?.displayId || u?.nickname || (u?.id && u.id !== '0' ? 'espectador' : ''); return usuario ? { id: u.id && u.id !== '0' ? String(u.id) : usuario, usuario, nombre: u.nickname ?? '' } : null; };
+/** ¿Se escribió hace menos de dos minutos? TikTok da la hora en segundos o en milisegundos. Sin hora no se puede saber: no cuenta. */
+export function reciente(d, ahora = Date.now()) { let t = +d?.common?.createTime || 0; if (t && t < 1e11) t *= 1000; return t > ahora - 120000; }
 export function leerComentario(d) { const p = persona(d?.user); return p && d.content ? { msg: d.common?.msgId, ...p, texto: d.content, ...foto(d.user) } : null; }
 const foto = (u) => (u?.avatarThumb?.urlList?.[0] ? { foto: u.avatarThumb.urlList[0] } : {});
 export function leerRegalo(d) { const p = persona(d?.user); return p && { msg: d.common?.msgId, ...p, regalo: d.gift?.name || 'regalo ' + d.giftId, regaloId: String(d.giftId ?? ''), cantidad: Math.max(1, d.repeatCount || 1), monedas: d.gift?.diamondCount || 0, ...foto(d.user) }; }
