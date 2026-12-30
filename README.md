@@ -32,6 +32,7 @@ HTML + CSS + JavaScript con módulos y three.js, sin compilación: se publica ta
 | `js/camera.js` · `js/audio.js` · `js/ui.js` | Planos · sonido sintetizado · marcadores y panel |
 | `js/sources/tiktok.js` · `js/sources/demo.js` | LIVE real a través del servidor · comentarios ficticios `@demo_…` |
 | `server/` | Servidor propio que escucha el LIVE |
+| `video/` | Video promocional de 20 s: escena, fotogramas y música |
 | `blender/*.py` | Modelos, esqueleto y animaciones hechos con Blender 5.3 |
 
 ## Conectar con TikTok LIVE
@@ -76,6 +77,15 @@ python3 -m http.server 8123
 node tests/smoke.cjs http://localhost:8123/     # juego completo; necesita Playwright
 ```
 `?q=0` … `?q=4` fija la calidad (0 = máxima). Sin ese parámetro se ajusta sola.
+
+## Video promocional (20 s, 1080 × 1920)
+`video/promo.js` monta la escena dentro del juego, con la secuencia real del Puño Solar; textos, tiempos y planos se cambian ahí. Necesita Playwright, ffmpeg, numpy y scipy.
+```sh
+python3 -m http.server 8123 &
+node video/render.cjs http://localhost:8123/ /tmp/video   # 600 fotogramas y efectos de sonido
+python3 video/musica.py /tmp/video                         # música y mezcla: audio.wav
+ffmpeg -framerate 30 -i /tmp/video/%04d.png -i /tmp/video/audio.wav -c:v libx264 -crf 16 -pix_fmt yuv420p -c:a aac -b:a 256k -movflags +faststart promo.mp4
+```
 
 ## Licencias de terceros
 - three.js 0.188 (MIT): `vendor/three.LICENSE`; incluye el decodificador meshoptimizer (MIT).
