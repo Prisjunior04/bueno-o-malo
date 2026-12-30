@@ -104,6 +104,7 @@ body:not(.ready) #intro{background:var(--deep);justify-content:center;gap:3cqh}
 #panel button.main{width:100%;background:var(--coral);border-color:var(--coral);color:#fff;font-weight:800;font-size:18px}
 #panel button[aria-pressed=true]{background:var(--ink);color:#fff}
 :focus-visible{outline:3px solid #1f9fa8;outline-offset:2px}
+#b-live{grid-column:1/-1}
 #p-acts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin:14px 0}
 #l-demo{display:flex;gap:12px;align-items:center;min-height:46px;cursor:pointer}#panel label input[type=checkbox]{width:26px;height:26px;accent-color:var(--coral);flex:none}#panel label small{display:block;font-weight:500;font-size:14px;line-height:1.2}
 #g-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}#g-row small{display:block;font-weight:500;font-size:13px}

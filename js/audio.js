@@ -1,10 +1,12 @@
 // Efectos sintetizados con Web Audio y los dos temas de los regalos (música original, sin licencias de terceros).
 export class Sound {
-  constructor() { this.on = true; this.ctx = null; this.musicOn = false; }
+  constructor() { this.on = true; this.ctx = null; this.musicOn = false; try { this.mix = !!localStorage.getItem('bom-mezcla'); } catch { this.mix = false; } }
+  /** «Sonido para LIVE»: se mezcla con la app que transmite en vez de pedir el audio en exclusiva. En iPhone, así manda el interruptor de silencio. */
+  setMix(v) { this.mix = v; try { localStorage.setItem('bom-mezcla', v ? '1' : ''); } catch { /* sin almacenamiento */ } if (this.ctx) this.rebuild(); }
   /** Debe llamarse desde un toque del usuario (requisito de Safari). */
   unlock() {
     if (!this.ctx) {
-      const C = window.AudioContext || window.webkitAudioContext; if (!C) return; try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* no disponible */ }
+      const C = window.AudioContext || window.webkitAudioContext; if (!C) return; try { if (navigator.audioSession) navigator.audioSession.type = this.mix ? 'ambient' : 'playback'; } catch { /* no disponible */ }
       const c = (this.ctx = new C()); this.master = c.createGain(); this.master.gain.value = this.on ? 0.85 : 0; const k = c.createDynamicsCompressor(); k.threshold.value = -14; k.ratio.value = 5; this.master.connect(k).connect(c.destination);
       this.mus = c.createGain(); this.mus.gain.value = 0.22; this.mus.connect(this.master); this.ear = c.createAnalyser(); this.ear.fftSize = 2048; k.connect(this.ear); this.sfx = c.createGain(); this.sfx.connect(this.master); this.crowdBus = c.createGain(); this.crowdBus.gain.value = 0.8; this.crowdBus.connect(this.master);
       const n = c.sampleRate * 2, b = (this.noiseB = c.createBuffer(1, n, c.sampleRate)), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
