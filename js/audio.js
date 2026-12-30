@@ -22,35 +22,30 @@ export class Sound {
     const c = this.ctx, t = c.currentTime + at, s = c.createBufferSource(), b = c.createBiquadFilter(), v = c.createGain(); s.buffer = this.noiseB; s.loop = true; b.type = type; b.Q.value = q; b.frequency.setValueAtTime(f, t); b.frequency.exponentialRampToValueAtTime(f1, t + dur); v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(g, t + a); if (hold) v.gain.setValueAtTime(g, t + a + hold); v.gain.exponentialRampToValueAtTime(0.0008, t + dur); s.connect(b).connect(v).connect(bus); s.start(t, Math.random()); s.stop(t + dur + 0.02);
   }
   play(n, ...a) { if (this.ok && this.on) this['s_' + n]?.(...a); }
-  s_step() { this.noise(0.05, { f: 420, g: 0.10, q: 1.5 }); }
-  s_card() { this.noise(0.16, { f: 700, f1: 3200, g: 0.12, q: 0.8 }); this.tone(520, 780, 0.12, { type: 'triangle', g: 0.12, at: 0.05 }); }
-  s_talk() { for (let i = 0; i < 6; i++) { const f = 170 + Math.random() * 190; this.tone(f, f * 1.15, 0.07, { type: 'square', g: 0.06, at: i * 0.085 }); } }
-  s_tick(k = 0) { this.tone(k % 2 ? 880 : 1175, k % 2 ? 860 : 1150, 0.05, { type: 'square', g: 0.055 }); }
-  s_suspense(d = 3) { const n = Math.floor(d / 0.052); for (let i = 0; i < n; i++) this.noise(0.075, { f: 190 + 40 * (i % 2), g: 0.05 + 0.20 * (i / n) ** 1.6, q: 0.9, at: i * 0.052 }); this.tone(55, 82, d, { type: 'sawtooth', g: 0.05, a: d * 0.5 }); this.tone(220, 440, d, { type: 'triangle', g: 0.055, a: d * 0.8, vib: 6 }); this.tone(233, 466, d, { type: 'triangle', g: 0.045, a: d * 0.8, vib: 6 }); }
-  s_whoosh() { this.noise(0.32, { f: 300, f1: 2400, g: 0.20, q: 1.2, a: 0.12 }); }
-  s_button(good) { this.tone(150, 45, 0.28, { g: 0.7 }); this.noise(0.09, { f: 1900, g: 0.32, q: 0.7 }); if (!good) { this.tone(98, 92, 0.75, { type: 'sawtooth', g: 0.20, at: 0.04 }); this.tone(104, 97, 0.75, { type: 'sawtooth', g: 0.16, at: 0.04 }); } }
-  s_fanfare() { [[523, 0], [659, 0.11], [784, 0.22], [1047, 0.36], [784, 0.56], [1047, 0.68]].forEach(([f, t], i) => { const d = i === 5 ? 0.9 : 0.2; for (const [m, g, ty] of [[1, 0.13, 'sawtooth'], [1.005, 0.10, 'square'], [0.5, 0.12, 'triangle']]) this.tone(f * m, f * m, d, { type: ty, g, at: t, a: 0.012 }); }); }
-  s_crown() { [1568, 2093, 2637, 3136].forEach((f, i) => this.tone(f, f, 0.5, { g: 0.09, at: i * 0.05, type: 'triangle' })); }
-  s_confetti() { for (const t of [0, 0.09]) { this.noise(0.22, { f: 900, f1: 180, g: 0.5, q: 0.5, at: t }); this.tone(190, 50, 0.16, { g: 0.4, at: t }); } }
-  s_cheer(d = 3, g = 1) { for (const [f, q, k] of [[850, 1.6, 0.20], [1350, 2, 0.15], [2400, 1.4, 0.07]]) this.noise(d, { f, f1: f * 0.85, q, g: k * g, a: 0.35, hold: d * 0.45, bus: this.crowdBus }); for (let i = 0; i < 46 * g; i++) this.noise(0.03, { f: 1500 + Math.random() * 1600, q: 2, g: 0.09, at: 0.15 + Math.random() * (d - 0.5), bus: this.crowdBus }); for (let i = 0; i < 4; i++) this.tone(700 + 260 * i, 1500 + 150 * i, 0.38, { g: 0.03, at: 0.3 + Math.random() * d * 0.6, bus: this.crowdBus }); }
-  s_laugh(d = 1.8) { for (let v = 0; v < 7; v++) { const f = 190 + Math.random() * 260, t0 = Math.random() * 0.35, n = 5 + Math.floor(Math.random() * 4); for (let i = 0; i < n; i++) this.tone(f * (1.25 - i * 0.05), f * (1 - i * 0.05), 0.11, { type: 'sawtooth', g: 0.028, at: t0 + i * 0.17, bus: this.crowdBus }); } this.noise(d, { f: 800, q: 1.4, g: 0.05, a: 0.2, bus: this.crowdBus }); }
-  s_ooh() { for (const f of [196, 247, 294, 330]) this.tone(f, f * 0.8, 1.1, { type: 'triangle', g: 0.06, a: 0.18, bus: this.crowdBus, vib: 4 }); this.noise(1.1, { f: 600, f1: 420, q: 2, g: 0.10, a: 0.2, bus: this.crowdBus }); }
-  s_glove() { this.tone(1300, 320, 0.95, { g: 0.13, vib: 18, q: 9 }); }
-  s_poc() { this.tone(980, 330, 0.085, { g: 0.85, a: 0.001 }); this.tone(1650, 700, 0.05, { type: 'triangle', g: 0.4, a: 0.001 }); this.noise(0.03, { f: 2600, g: 0.45, q: 0.8, a: 0.001 }); this.tone(120, 60, 0.18, { g: 0.55 }); }
-  s_boing(k = 1) { this.tone(110 * k, 440 * k, 0.55, { type: 'triangle', g: 0.36, vib: 55, q: 17 }); this.tone(220 * k, 880 * k, 0.45, { g: 0.12, vib: 80, q: 17 }); }
-  s_birds() { for (let i = 0; i < 6; i++) this.tone(2100 + (i % 3) * 320, 2700 + (i % 2) * 350, 0.10, { g: 0.05, at: i * 0.16 }); }
-  s_door() { this.tone(262, 523, 0.7, { type: 'triangle', g: 0.10 }); [784, 988, 1175, 1568].forEach((f, i) => this.tone(f, f, 1.0, { g: 0.06, at: 0.12 + i * 0.09, type: 'triangle', a: 0.05 })); }
-  s_portal() { this.noise(0.6, { f: 400, f1: 4200, g: 0.20, q: 1, a: 0.2 }); [1047, 1319, 1568, 2093, 2637].forEach((f, i) => this.tone(f, f, 0.6, { g: 0.07, at: i * 0.06, type: 'triangle' })); }
-  s_gulp() { this.tone(420, 90, 0.26, { g: 0.45 }); this.tone(130, 260, 0.13, { g: 0.32, at: 0.27 }); this.tone(95, 62, 0.5, { type: 'sawtooth', g: 0.17, at: 0.72, vib: 14, q: 24 }); }
+  s_step(k = 1) { this.noise(0.06, { f: 300, g: 0.10 * k, q: 1.2 }); if (k > 1.5) this.tone(95, 45, 0.14, { g: 0.22 }); }
+  s_whoosh(k = 1, at = 0) { this.noise(0.22, { f: 350, f1: 2600, g: 0.22 * k, q: 1.1, a: 0.09, at: Math.max(0, at) }); }
+  s_punch(k = 1) { this.tone(190, 42, 0.17 + 0.08 * k, { g: 0.75 * k + 0.2, a: 0.001 }); this.noise(0.05, { f: 2300, f1: 700, g: 0.55, q: 0.6, a: 0.001 }); this.noise(0.13, { f: 480, f1: 160, g: 0.5 * k, q: 0.8, a: 0.001 }); }
+  s_rapid(n) { const p = 1 + (n % 5) * 0.07; this.tone(230 * p, 70, 0.07, { g: 0.42, a: 0.001 }); this.noise(0.045, { f: 1700 * p, f1: 600, g: 0.34, q: 0.7, a: 0.001 }); }
+  s_charge(d = 1.2) { this.tone(70, 420, d, { type: 'sawtooth', g: 0.10, a: d * 0.7, vib: 9, q: 13 }); this.tone(140, 1250, d, { type: 'triangle', g: 0.12, a: d * 0.8 }); this.noise(d, { f: 300, f1: 4200, g: 0.16, q: 1.4, a: d * 0.85 }); }
+  s_rocket(d = 2) { this.noise(d, { f: 140, f1: 1900, g: 0.55, q: 0.7, a: d * 0.8 }); this.tone(48, 170, d, { type: 'sawtooth', g: 0.16, a: d * 0.8, vib: 6, q: 21 }); }
+  s_giant() { this.tone(60, 34, 0.9, { type: 'sawtooth', g: 0.30, a: 0.04, vib: 5, q: 17 }); this.noise(0.8, { f: 500, f1: 2200, g: 0.35, q: 0.8, a: 0.5 }); this.tone(220, 880, 0.7, { type: 'square', g: 0.05, a: 0.4 }); }
+  s_boom(k = 1) { this.tone(140, 24, 1.5 * k, { g: 1.1 * k, a: 0.001 }); this.tone(70, 20, 1.9 * k, { type: 'triangle', g: 0.6 * k, a: 0.002 }); this.noise(1.7 * k, { f: 1500, f1: 60, g: 0.95 * k, q: 0.35, type: 'lowpass', a: 0.002 }); this.noise(0.12, { f: 3800, g: 0.7, q: 0.5, a: 0.001 }); for (let i = 0; i < 12; i++) this.noise(0.05, { f: 700 + Math.random() * 1800, g: 0.14, q: 2, at: 0.25 + Math.random() * 1.0 }); }
+  s_sun() { this.s_boom(1.05); [392, 587, 784, 1175].forEach((f, i) => this.tone(f, f * 1.02, 1.8, { type: 'triangle', g: 0.10, a: 0.01 + i * 0.02 })); this.noise(1.6, { f: 5200, f1: 900, g: 0.25, q: 0.6, a: 0.01 }); }
+  s_appear() { [523, 784, 1047, 1568].forEach((f, i) => this.tone(f, f, 0.5, { g: 0.08, at: i * 0.05, type: 'triangle' })); this.noise(0.4, { f: 700, f1: 5000, g: 0.14, q: 1, a: 0.15 }); }
+  s_click(n = 1) { const f = 330 * 2 ** ((n % 13) / 12); this.tone(f, f, 0.10, { type: 'triangle', g: 0.13 }); this.noise(0.03, { f: 1900, g: 0.16, q: 2, a: 0.001 }); }
+  s_whole() { [523, 659, 784, 1047, 1319].forEach((f) => this.tone(f, f, 0.8, { type: 'triangle', g: 0.09 })); this.tone(110, 55, 0.4, { g: 0.5 }); }
+  s_roar() { this.tone(150, 82, 0.75, { type: 'sawtooth', g: 0.26, a: 0.06, vib: 24, q: 31 }); this.noise(0.7, { f: 620, f1: 380, g: 0.26, q: 1.3, a: 0.06 }); }
+  s_cheer() { [[523, 0], [659, 0.09], [784, 0.18], [1047, 0.30]].forEach(([f, t]) => { for (const [m, g, ty] of [[1, 0.10, 'sawtooth'], [0.5, 0.11, 'triangle']]) this.tone(f * m, f * m, 0.24, { type: ty, g, at: t, a: 0.01 }); }); }
+  s_defeat() { [[392, 0], [370, 0.45], [349, 0.9], [262, 1.45]].forEach(([f, t], i) => { for (const [m, ty, g] of [[1, 'sawtooth', 0.10], [0.5, 'triangle', 0.22], [1.5, 'triangle', 0.05]]) this.tone(f * m, f * m * (i === 3 ? 0.97 : 1), i === 3 ? 2.6 : 0.5, { type: ty, g, at: t, a: 0.03 }); }); this.tone(60, 28, 2.8, { g: 0.5, at: 1.45 }); }
   duck(v) { if (this.ctx) this.mus.gain.setTargetAtTime(v ? 0.035 : 0.22, this.ctx.currentTime, 0.15); }
-  /** Base musical de concurso: bajo, palmas y órgano. Se agenda por adelantado. */
+  /** Base musical de pelea: bombo, caja, bajo y riff en menor. Se agenda por adelantado. */
   update(running) {
-    if (!this.ok || !this.on || !running) { if (this.ctx) this.next = this.ctx.currentTime + 0.1; return; } const c = this.ctx, sp = 60 / 112 / 4; if (this.next < c.currentTime - 0.2) this.next = c.currentTime + 0.05;
+    if (!this.ok || !this.on || !running) { if (this.ctx) this.next = this.ctx.currentTime + 0.1; return; } const c = this.ctx, sp = 60 / 128 / 4; if (this.next < c.currentTime - 0.2) this.next = c.currentTime + 0.05;
     while (this.next < c.currentTime + 0.14) {
-      const s = this.step % 64, i = s % 16, bar = s >> 4, at = Math.max(0, this.next - c.currentTime), root = [130.8, 110, 146.8, 98][bar], B = { bus: this.mus, at };
-      if (i % 4 === 0) this.tone(120, 42, 0.16, { ...B, g: 0.8 }); if (i === 4 || i === 12) this.noise(0.12, { ...B, f: 1700, g: 0.42, q: 0.9 }); if (i % 2 === 1 || i % 4 === 2) this.noise(0.03, { ...B, f: 8000, g: i % 4 === 2 ? 0.20 : 0.07, type: 'highpass' });
-      const bl = { 0: 1, 3: 1, 6: 1.5, 8: 1, 10: 2, 11: 1.78, 14: 1.5 }[i]; if (bl) this.tone(root / 2 * bl, root / 2 * bl, 0.17, { ...B, type: 'triangle', g: 0.75 }); if ([2, 5, 10, 13].includes(i)) for (const m of [2, bar === 1 ? 2.378 : 2.52, 3]) this.tone(root * m, root * m, 0.13, { ...B, type: 'square', g: 0.08 });
-      const mel = [0, 0, 4, 0, 7, 0, 9, 7, 0, 12, 0, 9, 7, 0, 4, 0][i]; if (mel && bar % 2 === 0) this.tone(root * 4 * 2 ** (mel / 12), root * 4 * 2 ** (mel / 12), 0.15, { ...B, type: 'triangle', g: 0.13 }); this.next += sp; this.step++;
+      const s = this.step % 64, i = s % 16, bar = s >> 4, at = Math.max(0, this.next - c.currentTime), root = [55, 55, 43.65, 49][bar], B = { bus: this.mus, at };
+      if (i % 4 === 0 || i === 14) this.tone(135, 40, 0.18, { ...B, g: 0.95 }); if (i === 4 || i === 12) { this.noise(0.15, { ...B, f: 1900, g: 0.5, q: 0.7 }); this.tone(210, 120, 0.09, { ...B, g: 0.3 }); } this.noise(0.03, { ...B, f: 8500, g: i % 4 === 2 ? 0.22 : 0.07, type: 'highpass' });
+      if ([0, 2, 3, 6, 8, 10, 11, 14].includes(i)) this.tone(root * (i === 11 ? 1.5 : i === 14 ? 1.782 : 1), root * (i === 11 ? 1.5 : i === 14 ? 1.782 : 1), 0.13, { ...B, type: 'sawtooth', g: 0.38 });
+      const mel = [0, null, null, 0, null, null, 3, null, 5, null, 3, null, 7, null, 5, 3][i]; if (mel !== null && bar % 2) this.tone(root * 8 * 2 ** (mel / 12), root * 8 * 2 ** (mel / 12), 0.12, { ...B, type: 'square', g: 0.09 }); if (i === 0) for (const m of [4, 4.757, 6]) this.tone(root * m, root * m, 1.5, { ...B, type: 'triangle', g: 0.10, a: 0.1 }); this.next += sp; this.step++;
     }
   }
 }

@@ -1,37 +1,45 @@
-// Fila de participantes. Cada persona es UN objeto con su ID estable, su @usuario y su frase: viajan siempre juntos.
-// No sabe nada de 3D ni de TikTok: cualquier fuente llama a queue.add({ id, user, display, comment }).
-const clean = (s) => String(s ?? '').replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, ' ').trim();
-const cut = (s, max) => [...s].slice(0, max).join('');
-export class ParticipantQueue extends EventTarget {
-  constructor(max = 200) { super(); this.list = []; this.serial = 0; this.max = max; this.current = null; this.credits = new Map(); }
-  /**
-   * @param user    nombre de usuario (con o sin @) · display: nombre visible, se guarda aparte
-   * @param id      identificador estable de la persona; si falta se usa el @usuario
-   * @returns el participante (nuevo o el que ya existía), o null si no se pudo añadir
-   */
-  add({ id, user, display = '', comment, demo = false, photo = '' }) {
-    user = cut(clean(user).replace(/^@+/, ''), 30); comment = cut(clean(comment), 300); if (!user || !comment) return null; id = String(id ?? 'local:' + user.toLowerCase());
-    // ya está en la plataforma: su nuevo comentario solo sirve como aclaración, y solo antes del veredicto
-    if (this.current?.id === id && !this.current.closed) { if (comment.split(/\s+/).length > 2 || this.better?.(this.current, comment)) this.current.pending = comment; return this.current; }
-    const old = this.list.find((p) => p.id === id);
-    if (old) { if (photo) old.photo = photo; old.user = user; old.name = '@' + user; if (display) old.display = clean(display); if (!old.manual && comment !== old.comment && !this.worse?.(old, comment)) this.restate(old, comment); this.changed(); return old; }
-    if (!demo && this.realCount >= this.max) return null;
-    const p = { id, user, photo, name: '@' + user, display: clean(display), comment, demo, rev: 1, ruling: null, manual: null, pending: null, closed: false, look: null };
+// Las dos colas y la vida del protagonista. Sin 3D ni red: se prueba con node tests/logic.mjs.
+import { ATTACKS, GIFTS, HIT_DAMAGE, LIFE, readAttack, readGift } from './moves.js';
+const clean = (s, n) => [...String(s ?? '').replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, ' ').trim()].slice(0, n).join('');
+
+export class Turns extends EventTarget {
+  constructor() { super(); this.normal = []; this.priority = []; this.seen = new Set(); this.serial = 0; this.current = null; }
+  /** Un mismo evento de TikTok puede llegar dos veces (reconexiones): solo cuenta la primera. */
+  repeated(event) { if (event == null || event === '') return false; event = String(event); if (this.seen.has(event)) return true; this.seen.add(event); if (this.seen.size > 20000) this.seen.delete(this.seen.values().next().value); return false; }
+  person({ id, user, display, photo, demo }) { user = clean(user, 30).replace(/^@+/, ''); if (!user) return null; return { n: ++this.serial, id: String(id ?? user.toLowerCase()), user, name: '@' + user, display: clean(display, 40), photo: /^https:\/\//.test(photo ?? '') ? photo : '', demo: !!demo }; }
+  /** Comentario → cola normal. @returns el turno, o null si no pide ningún golpe (o ya se había recibido) */
+  comment({ event, text, ...who }) {
+    const move = readAttack(text); if (!move) return null; const p = this.person(who); if (!p || this.repeated(event)) return null;
+    const turn = { ...p, kind: 'comment', move, label: ATTACKS[move].label, damage: HIT_DAMAGE };
     // las personas reales pasan por delante de los participantes ficticios
-    const i = demo ? this.list.length : this.list.findIndex((q) => q.demo); this.list.splice(i < 0 ? this.list.length : i, 0, p);
-    const c = this.credits.get(id); if (c) { this.credits.delete(id); this.advance(id, c); } else this.changed();
-    return p;
+    const i = p.demo ? -1 : this.normal.findIndex((t) => t.demo); if (i < 0) this.normal.push(turn); else this.normal.splice(i, 0, turn); this.changed(); return turn;
   }
-  /** Cambia la frase de alguien: todo análisis anterior deja de valer. */
-  restate(p, comment) { p.comment = comment; p.rev++; p.ruling = null; p.pending = null; }
-  /** Adelanta n puestos. @returns { from, to } (puestos desde 1) o null si esa persona no está en la fila. */
-  advance(id, n) { const i = this.list.findIndex((p) => p.id === String(id)); if (i < 0) return null; const [p] = this.list.splice(i, 1), j = Math.max(p.demo ? this.realCount : 0, i - n); this.list.splice(j, 0, p); this.changed(); return { from: i + 1, to: j + 1 }; }
-  /** Regaló antes de comentar: el avance se guarda hasta que escriba. */
-  credit(id, n) { id = String(id); this.credits.set(id, (this.credits.get(id) ?? 0) + n); if (this.credits.size > 500) this.credits.delete(this.credits.keys().next().value); }
-  get realCount() { return this.list.reduce((n, p) => n + !p.demo, 0); }
-  get size() { return this.list.length; }
-  next() { const p = this.list.shift() ?? null; this.current = p; if (p) this.changed(); return p; }
-  peek(n) { return this.list.slice(0, n); }
-  dropDemo() { this.list = this.list.filter((p) => !p.demo); this.changed(); }
+  /** Regalo → cola prioritaria. Un combo de N regalos vale N turnos seguidos, uno por uno. */
+  gift({ event, gift, coins, count = 1, ...who }) {
+    const move = readGift(gift, coins); if (!move) return null; const p = this.person(who); if (!p || this.repeated(event)) return null; const g = GIFTS[move];
+    const total = Math.max(1, Math.floor(+count) || 1), turn = { ...p, kind: 'gift', move, label: g.label, damage: g.damage, total, left: total }; this.priority.push(turn); this.changed(); return turn;
+  }
+  /** Siguiente turno: primero los regalos, en orden de llegada; después los comentarios, en orden de llegada. */
+  next() {
+    let t = this.priority[0] ?? null; if (t) { const unit = t.total - t.left + 1; if (--t.left <= 0) this.priority.shift(); t = { ...t, unit }; } else t = this.normal.shift() ?? null;
+    this.current = t; if (t) this.changed(); return t;
+  }
+  done() { this.current = null; this.changed(); }
+  get gifts() { return this.priority.reduce((n, t) => n + t.left, 0); }
+  get comments() { return this.normal.length; }
+  get size() { return this.gifts + this.comments; }
+  dropDemo() { this.normal = this.normal.filter((t) => !t.demo); this.priority = this.priority.filter((t) => !t.demo); this.changed(); }
+  clear() { this.normal = []; this.priority = []; this.changed(); }
   changed() { this.dispatchEvent(new Event('change')); }
+}
+
+export class Match extends EventTarget {
+  constructor(life = LIFE) { super(); this.max = life; this.life = life; }
+  get over() { return this.life <= 0; }
+  /** Único lugar donde cambia la vida. Nunca baja de cero. @returns el daño que realmente entró */
+  hit(damage, by = null) {
+    if (this.over) return 0; const real = Math.min(this.life, Math.max(0, Math.round(+damage || 0))); this.life -= real; this.last = by;
+    this.dispatchEvent(new CustomEvent('damage', { detail: { damage: real, life: this.life, by } })); if (this.over) this.dispatchEvent(new CustomEvent('defeat', { detail: { by } })); return real;
+  }
+  reset() { this.life = this.max; this.last = null; this.dispatchEvent(new Event('reset')); }
 }

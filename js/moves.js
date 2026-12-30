@@ -1,0 +1,33 @@
+// REGLAS DEL JUEGO: vida, golpes de los comentarios y regalos. Para cambiar daños o nombres, edita solo este archivo.
+export const LIFE = 5_000_000;
+export const HIT_DAMAGE = 30;                 // cada comentario válido
+
+// hit: segundo de la animación en que conecta · dist: metros entre los dos personajes al golpear
+export const ATTACKS = {
+  jab: { label: 'Jab', clip: 'jab', react: 'hitJab', hand: 'L', hit: 0.27, dist: 1.17, power: 0.5 },
+  recto: { label: 'Recto', clip: 'cross', react: 'hitCross', hand: 'R', hit: 0.35, dist: 1.17, power: 0.85 },
+  ganchoCara: { label: 'Gancho a la cara', clip: 'hookFace', react: 'hitHook', hand: 'L', hit: 0.43, dist: 0.98, power: 0.9 },
+  ganchoCuerpo: { label: 'Gancho al cuerpo', clip: 'hookBody', react: 'hitBody', hand: 'R', hit: 0.44, dist: 1.12, power: 0.9 },
+  uppercut: { label: 'Uppercut', clip: 'uppercut', react: 'hitUpper', hand: 'R', hit: 0.49, dist: 0.95, power: 1.1 },
+};
+
+// names: nombre con el que TikTok lo envía (sin importar mayúsculas ni tildes) · coins: precio en monedas.
+// Primero se busca por nombre; si TikTok lo manda en otro idioma, se reconoce por el precio.
+export const GIFTS = {
+  meteoro: { label: 'Puño Meteórico', icon: '☄️', gift: 'Night Star', names: ['night star'], coins: 199, damage: 600_000 },
+  solar: { label: 'Puño Solar', icon: '☀️', gift: 'Corazón en la mano', names: ['corazon en la mano'], coins: 100, damage: 300_000 },
+  rafaga: { label: 'Ráfaga Imparable', icon: '🔥', gift: 'Rosquilla', names: ['rosquilla', 'dona', 'doughnut', 'donut'], coins: 30, damage: 100_000 },
+};
+
+export const norm = (s) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+const WORDS = [['jab', /\bjabs?\b/], ['recto', /\brectos?\b/], ['ganchoCara', /\bganchos?\b.*\bcara\b/], ['ganchoCuerpo', /\bganchos?\b.*\bcuerpo\b/], ['uppercut', /\b(uper ?cuts?|aper ?cuts?)\b/]];
+/** Golpe que pide un comentario, o null. Acepta mayúsculas, tildes, letras repetidas («JAAAB») y texto alrededor. Si pide varios, vale el primero. */
+export function readAttack(text) {
+  const t = norm(text).replace(/(.)\1+/g, '$1'); let best = null, at = Infinity;
+  for (const [k, re] of WORDS) { const m = re.exec(t); if (!m) continue; const end = m.index + m[0].length, i = k.startsWith('gancho') ? m.index + end / 1e4 : m.index; if (i < at) { at = i; best = k; } }
+  return best;
+}
+export function readGift(name, coins) {
+  const n = norm(name), E = Object.entries(GIFTS);
+  return (E.find(([, g]) => g.names.includes(n)) ?? E.find(([, g]) => g.coins === +coins))?.[0] ?? null;
+}

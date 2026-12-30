@@ -1,91 +1,65 @@
-// Interfaz: tarjeta, marcadores, rótulo de veredicto y panel de control (separado de la escena).
-import { GIFTS } from './gifts.js';
-import { JUDGES } from './brain.js';
-const $ = (id) => document.getElementById(id), LABEL = { good: 'Bueno', bad: 'Malo', none: 'Sin veredicto' };
-const el = (tag, text, props = {}) => Object.assign(document.createElement(tag), { textContent: text }, props);
+// Interfaz: vida, regalos, nombre del atacante, títulos, derrota y panel de control (separado de la escena).
+import { ATTACKS, GIFTS } from './moves.js';
+const $ = (id) => document.getElementById(id), num = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, '.');
+const el = (tag, text = '', props = {}) => Object.assign(document.createElement(tag), { textContent: text }, props);
+/** Foto de perfil, o la inicial si TikTok no la envía (o no carga). */
+const face = (box, p) => { box.textContent = ([...p.user][0] ?? '?').toUpperCase(); if (p.photo) { const i = el('img', '', { alt: '', referrerPolicy: 'no-referrer', src: p.photo }); i.onerror = () => i.remove(); box.append(i); } };
 export class UI {
-  constructor({ director, queue, demo, sound, st, box, brain, gifts, tiktok }) {
-    Object.assign(this, { director, queue, demo, sound, st, box, brain, gifts, tiktok, news: [] }); const B = document.body.classList, card = $('card'), banner = $('banner');
-    const layout = () => { $('score').style.transform = card.classList.contains('on') ? `translateY(${card.offsetHeight + box.clientWidth * 0.03}px)` : ''; };
-    // foto de perfil (o la inicial, si no hay) en la tarjeta y en el letrero del veredicto
-    const face = (id, box) => { const f = el('span'); f.id = id; box.prepend(f); return (p) => { f.textContent = (p.user[0] ?? '?').toUpperCase(); if (p.photo) { const i = el('img', '', { alt: '', referrerPolicy: 'no-referrer', src: p.photo }); i.onerror = () => i.remove(); f.append(i); } }; };
-    const cardFace = face('c-face', $('c-body')), bannerFace = face('b-face', banner);
-    // invitación a participar mientras no haya ninguna persona real en juicio ni esperando
-    const cta = el('div'); cta.id = 'cta'; cta.append(el('b', '¿Qué hiciste hoy? 👀'), el('span', 'Escríbelo en el chat y el juez decide: ¿BUENO o MALO?')); $('stage').append(cta);
-    setInterval(() => { cta.hidden = queue.realCount > 0 || !!queue.current || director.phase !== 'idle'; }, 500);
-    director.addEventListener('card', ({ detail: { p, num, replay } }) => { card.className = 'on'; $('c-num').textContent = `${p.demo ? 'Demo' : 'Participante'} n.º ${num}`; $('c-tag').textContent = replay ? 'Repetición' : JUDGES[p.judge]?.name ?? 'En juicio'; banner.className = ''; cardFace(p); $('c-name').textContent = p.name; $('c-text').textContent = `«${p.comment}»`; layout(); });
-    director.addEventListener('verdict', ({ detail: { v, score, p } }) => { card.classList.add(v); $('c-tag').textContent = v === 'good' ? '¡Bueno!' : '¡Malo!'; say(p, v, v === 'good' ? '¡Bueno!' : '¡Malo!', v === 'good' ? 'Al portal dorado' : 'Le toca cocotazo'); this.score(score, v); });
-    director.addEventListener('ask', ({ detail: { p } }) => { $('c-tag').textContent = 'Sin veredicto'; say(p, 'none', 'Sin veredicto', 'Comenta qué hiciste'); });
-    director.addEventListener('undecided', ({ detail: { p } }) => { $('c-tag').textContent = 'Sin veredicto'; say(p, 'none', 'Sin veredicto', 'No suma ni resta'); });
-    gifts.addEventListener('gift', ({ detail }) => { if (this.news.push(`¡Gracias! 🙏 ${detail.text}`) > 6) this.news.shift(); if (!this.telling) this.tell(); if (detail.judge) this.newJudge(detail.judge); });
-    director.addEventListener('score', ({ detail }) => this.score(detail)); director.addEventListener('done', () => { card.className = ''; banner.className = ''; layout(); });
-    const say = (p, cls, big, small) => { bannerFace(p); $('b-who').textContent = p.name; banner.querySelector('b').textContent = big; $('b-sub').textContent = small; banner.className = cls; void banner.offsetWidth; banner.classList.add('on'); };
-    addEventListener('resize', layout);
+  constructor({ director, turns, match, demo, sound, st, box, tiktok }) {
+    Object.assign(this, { director, turns, match, demo, sound, st, box, tiktok }); const B = document.body.classList, hud = $('hud'), v = director.cam.v.clone();
+    $('menu').append(...Object.entries(GIFTS).map(([k, g]) => { const li = el('li'); li.id = 'm-' + k; li.append(el('img', '', { src: `assets/gifts/${k}.png`, alt: g.gift }), el('b', g.label), el('small', num(g.coins))); return li; })); $('h-moves').textContent = Object.values(ATTACKS).map((a) => a.label).join('  ·  ');
+    // --- partida
+    const tag = $('tag'), title = $('title');
+    director.addEventListener('turn', ({ detail: t }) => { const gift = t.kind === 'gift'; face(tag.querySelector('.face'), t); $('t-name').textContent = t.name; $('t-move').textContent = t.label + (t.demo ? ' (práctica)' : ''); hud.classList.toggle('gift', gift); if (!gift) return; $('m-' + t.move).classList.add('on'); face(title.querySelector('.face'), t); face($('z-who').querySelector('.face'), t); $('z-who').querySelector('b').textContent = t.name; title.querySelector('em').textContent = t.name + (t.total > 1 ? ` (${t.unit} de ${t.total})` : ''); title.querySelector('b').textContent = t.label; title.className = t.move; void title.offsetWidth; title.classList.add('on'); });
+    director.addEventListener('done', () => { for (const li of $('menu').children) li.className = ''; title.className = ''; hud.classList.remove('gift'); });
+    director.addEventListener('distance', ({ detail: d }) => { const on = d !== null; $('zoom').classList.toggle('on', on); hud.classList.toggle('zooming', on); if (on) $('z-dist').textContent = num(Math.round(d)) + ' m'; });
+    director.addEventListener('combo', ({ detail: n }) => { $('combo').classList.toggle('on', n !== null); if (n !== null) $('combo').querySelector('b').textContent = n; });
+    director.addEventListener('hit', ({ detail: { turn, damage } }) => { const big = turn.kind === 'gift', i = el('i', '−' + num(damage), { className: big ? 'big' : '' }); if (big) i.style.cssText = `left:50%;top:35cqh`; else { v.copy(director.lastHit.p).project(director.cam.c); i.style.cssText = `left:${(v.x * 0.5 + 0.5) * 100 + 9}%;top:${(0.5 - v.y * 0.5) * 100 - 7}%`; } $('nums').append(i); setTimeout(() => i.remove(), big ? 2000 : 1100); });
+    const life = () => { const k = match.life / match.max; $('l-num').textContent = num(match.life); $('l-fill').style.transform = $('l-ghost').style.transform = `scaleX(${k})`; $('life').classList.toggle('low', k > 0 && k < 0.2); };
+    match.addEventListener('damage', ({ detail }) => { life(); if (detail.damage > 1000) { const e = $('life'); e.classList.remove('big'); void e.offsetWidth; e.classList.add('big'); } }); match.addEventListener('reset', life); life();
+    director.addEventListener('defeat', ({ detail: t }) => { face($('ko').querySelector('.face'), t); $('k-name').textContent = t.name; $('k-move').textContent = t.label; $('ko').classList.add('on'); hud.classList.add('over'); }); director.addEventListener('restart', () => { $('ko').classList.remove('on'); hud.classList.remove('over'); });
+    this.follow = () => { const G = director.guest, on = G.root.visible && !director.zoom && !match.over && director.d < 7.5 && director.phase !== 'rebuild' && (director.phase !== 'meteoro' || director.d < 2.2); tag.classList.toggle('on', on); if (!on) return; G.headPos(v, 0.62).project(director.cam.c); const W = box.clientWidth, H = box.clientHeight, w = tag.offsetWidth, h = tag.offsetHeight; const x = Math.min(W - w - 6, Math.max(6, (v.x * 0.5 + 0.5) * W - w / 2)), y = Math.min(H * 0.8, Math.max(H * 0.1, (0.5 - v.y * 0.5) * H - h)); tag.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; };
     // --- panel
-    const open = (v) => { B.toggle('open', v); $('gear').setAttribute('aria-expanded', v); }; $('gear').onclick = () => open(true); $('p-close').onclick = () => open(false);
-    $('f-add').onsubmit = (e) => { e.preventDefault(); const p = queue.add({ user: $('i-name').value, comment: $('i-text').value }); if (!p) return this.toast('Escribe el usuario y su comentario (o la fila está llena).'); $('i-name').value = $('i-text').value = ''; $('i-name').blur(); $('i-text').blur(); this.toast(`${p.name} ya está en la fila`); };
+    const open = (o) => { B.toggle('open', o); $('gear').setAttribute('aria-expanded', o); }; $('gear').onclick = () => open(true); $('p-close').onclick = () => open(false);
+    $('f-add').onsubmit = (e) => { e.preventDefault(); const t = turns.comment({ user: $('i-name').value || 'prueba', text: $('i-text').value }); if (!t) return this.toast('Ese comentario no pide ningún golpe'); $('i-text').value = ''; document.activeElement?.blur(); this.toast(`${t.name}: ${t.label}, en cola`); };
+    $('g-row').append(...Object.entries(GIFTS).map(([k, g]) => { const b = el('button', g.label, { type: 'button' }); b.dataset.gift = k; b.append(el('small', `${g.gift} · −${num(g.damage)}`)); b.onclick = () => { turns.gift({ user: $('i-name').value || 'prueba', gift: g.gift, coins: g.coins, demo: true }); this.toast(`${g.label} en cola`); }; return b; }));
     $('b-pause').onclick = () => { st.paused = !st.paused; $('b-pause').textContent = st.paused ? 'Continuar' : 'Pausar'; $('b-pause').setAttribute('aria-pressed', st.paused); if (sound.ctx) st.paused ? sound.ctx.suspend() : sound.ctx.resume(); };
-    const resume = () => { if (st.paused) $('b-pause').click(); };
-    $('b-skip').onclick = () => { resume(); this.toast(director.skip() ? 'Turno saltado' : 'No hay nadie en la plataforma'); };
-    $('b-replay').onclick = () => { resume(); const r = director.replay(); this.toast(r === 'now' ? 'Repitiendo el último veredicto' : r === 'later' ? 'Se repetirá al terminar este turno' : 'Todavía no hay veredictos'); };
-    $('b-reset').onclick = () => { director.resetScore(); this.toast('Marcadores en cero'); };
+    $('b-new').onclick = () => { if (!match.over && match.life < match.max && !this.sure) { this.sure = setTimeout(() => { this.sure = 0; $('b-new').textContent = 'Nueva partida'; }, 3500); $('b-new').textContent = 'Toca otra vez para reiniciar'; return; } clearTimeout(this.sure); this.sure = 0; $('b-new').textContent = 'Nueva partida'; director.restart(); this.toast('Partida nueva: vida completa'); };
     $('b-sound').onclick = () => { sound.setOn(!sound.on); $('b-sound').textContent = sound.on ? 'Silenciar' : 'Activar sonido'; $('b-sound').setAttribute('aria-pressed', !sound.on); };
-    $('i-demo').onchange = (e) => { if (e.target.checked) demo.start(queue); else { demo.stop(); queue.dropDemo(); } };
-    $('b-full').onclick = () => this.full(true);
-    let tap = 0; box.addEventListener('pointerup', () => { sound.ctx && !st.paused && sound.unlock(); const t = performance.now(); if (B.contains('clean') && t - tap < 380) this.full(false); tap = t; });
+    $('i-demo').onchange = (e) => { if (e.target.checked) demo.start(turns); else { demo.stop(); turns.dropDemo(); } };
+    $('b-full').onclick = () => this.full(true); let tap = 0; box.addEventListener('pointerup', () => { sound.ctx && !st.paused && sound.unlock(); const t = performance.now(); if (B.contains('clean') && t - tap < 380) this.full(false); tap = t; });
     for (const e of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(e, () => { if (!(document.fullscreenElement || document.webkitFullscreenElement) && this.native) { this.native = false; B.remove('clean'); } });
-    queue.addEventListener('change', () => this.list()); brain.addEventListener('change', () => this.list()); for (const n of ['turn', 'card', 'ask', 'verdict', 'undecided', 'done']) director.addEventListener(n, () => this.list()); this.list(); this.live();
-    // corrección manual: vale para quien está en juicio y para la fila, siempre antes de la animación
-    $('panel').addEventListener('click', (e) => { const b = e.target.closest('[data-fix]'); if (!b) return; const p = [queue.current, ...queue.list].find((x) => x?.id === b.dataset.id); this.toast(p && brain.correct(p, p.manual === b.dataset.fix ? null : b.dataset.fix) ? `${p.name}: ${p.manual ? LABEL[p.manual] : 'decide el juez'}` : 'Ya hubo veredicto'); });
-    // regalos simulados
-    // cuadro de regalos siempre a la vista, para que el público sepa qué hace cada uno
-    const menu = el('ul'); menu.id = 'menu'; menu.append(...Object.values(GIFTS).map((g) => { const li = el('li'); const k = Object.keys(GIFTS).find((n) => GIFTS[n] === g), i = el('i', k === 'dona' ? g.icon : ''); if (k !== 'dona') i.append(el('img', '', { src: `assets/gifts/${k}.png`, alt: '' })); li.append(i, el('b', g.short), el('small', `${g.coins ?? g.cost}`)); return li; })); $('stage').append(menu);
-    $('g-row').append(...Object.entries(GIFTS).map(([k, g]) => { const b = el('button', g.label); b.append(el('small', g.text)); b.onclick = () => { const p = [...queue.list].find((x) => x.id === $('g-who').value); if (!p) return this.toast('No hay nadie en la fila'); gifts.receive({ id: p.id, user: p.user, gift: g.names[0], coins: g.coins, demo: true }); }; return b; }));
+    let due = false; const later = () => { if (due) return; due = true; setTimeout(() => { due = false; this.list(); }, 120); }; turns.addEventListener('change', later); this.list(); this.live();
     document.addEventListener('visibilitychange', () => { if (!document.hidden && st.running) { this.wake(); if (sound.ctx && !st.paused) sound.ctx.resume(); } });
   }
   ready(go) { const b = $('play'); b.disabled = false; b.onclick = () => { this.sound.unlock(); document.body.classList.add('play'); this.wake(); go(); }; }
-  score(s, v) { $('s-good').textContent = s.good; $('s-bad').textContent = s.bad; if (v) { const e = $('s-' + v).parentElement; e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); } }
-  fix(p) { const d = el('div', '', { className: 'fix' }); for (const v of ['good', 'bad', 'none']) { const b = el('button', LABEL[v], { type: 'button' }); b.dataset.fix = v; b.dataset.id = p.id; b.setAttribute('aria-pressed', p.manual === v); d.append(b); } return d; }
-  why(p) { if (p.manual) return `Corregido a mano: ${LABEL[p.manual]}`; const r = p.ruling; if (!r) return ''; if (r.state === 'pending') return 'Consultando al modelo de lenguaje…'; return `${LABEL[r.v]}: ${r.why} (${r.by}${r.fail ? '; el modelo no respondió' : ''})`; }
-  row(p) { const li = document.createElement('li'); li.append(el('b', p.name + (p.demo ? ' · demo' : '')), ...(p.display ? [el('i', p.display)] : []), el('q', p.comment), el('small', this.why(p)), this.fix(p)); return li; }
   list() {
-    const q = this.queue, c = q.current; $('q-n').textContent = `(${q.size})`; $('q-list').replaceChildren(...q.peek(8).map((p) => this.row(p)));
-    $('now').replaceChildren(...(c && !c.closed ? [this.row(c)] : [el('li', c ? `${c.name}: el veredicto ya salió` : 'Nadie en la plataforma')])); $('j-name').textContent = JUDGES[this.brain.mode].name; $('j-by').textContent = this.brain.remote ? 'Analiza un modelo de lenguaje; si falla, reglas locales.' : 'Analizan reglas locales (no es inteligencia artificial).';
-    const s = $('g-who'), old = s.value; s.replaceChildren(...q.peek(40).map((p, i) => el('option', `${i + 1}. ${p.name}`, { value: p.id }))); if (q.list.some((p) => p.id === old)) s.value = old;
+    const q = this.turns, g = q.gifts, c = q.comments; $('l-queue').textContent = [g && `${num(g)} ${g === 1 ? 'regalo' : 'regalos'} en espera`, c && `${num(c)} ${c === 1 ? 'comentario' : 'comentarios'} en cola`].filter(Boolean).join('  ·  ');
+    const row = (t) => { const li = el('li'); li.append(el('b', t.name), ` · ${t.label}${t.left > 1 ? ' ×' + t.left : ''}`); return li; }, fill = (id, L) => $(id).replaceChildren(...(L.length ? L.slice(0, 12).map(row) : [el('li', 'Ninguno')])); $('q-gn').textContent = `(${g})`; $('q-n').textContent = `(${c})`; fill('q-gifts', q.priority); fill('q-list', q.normal);
   }
   /** Conexión con el LIVE a través del servidor propio. */
   live() {
-    const t = this.tiktok, T = { apagado: 'Sin conexión con TikTok. Lo que ves es simulado.', conectando: 'Conectando con el LIVE…', conectado: 'Conectado al LIVE', sin_live: 'Esa cuenta no está en LIVE ahora. Se reintenta solo.', terminado: 'El LIVE terminó.', error: 'TikTok no aceptó la conexión. Se reintenta solo.' };
-    $('t-host').value = t.host; $('t-base').value = t.base; $('t-key').value = t.key;
-    const show = () => { const on = t.state !== 'apagado'; $('t-state').textContent = t.state === 'conectado' ? `Conectado al LIVE de @${t.host}` : (T[t.state] ?? t.state) + (t.detail ? ` (${t.detail})` : ''); $('t-state').className = t.state; $('t-go').textContent = on ? 'Desconectar' : 'Conectar con mi LIVE'; if (t.state === 'conectado' && $('i-demo').checked) $('i-demo').click(); };
-    t.addEventListener('state', show); show();
+    const t = this.tiktok, T = { apagado: 'Sin conexión con TikTok. Lo que ves es de práctica.', conectando: 'Conectando con el LIVE…', conectado: 'Conectado al LIVE', sin_live: 'Esa cuenta no está en LIVE ahora. Se reintenta solo.', terminado: 'El LIVE terminó.', error: 'TikTok no aceptó la conexión. Se reintenta solo.' };
+    $('t-host').value = t.host; $('t-base').value = t.base; $('t-key').value = t.key; let log = false;
+    t.addEventListener('gift', ({ detail: d }) => { const li = el('li'); li.append(el('b', '@' + d.usuario), ` · ${d.regalo} ×${d.cantidad} (${d.monedas} monedas): ${d.turn ? d.turn.label : 'sin ataque asignado'}`); if (!log) { log = true; $('g-log').replaceChildren(); } $('g-log').prepend(li); while ($('g-log').children.length > 25) $('g-log').lastChild.remove(); });
+    const show = () => {
+      const on = t.state !== 'apagado'; $('t-state').textContent = t.state === 'conectado' ? `Conectado al LIVE de @${t.host}` : (T[t.state] ?? t.state) + (t.detail ? ` (${t.detail})` : ''); $('t-state').className = t.state; $('t-go').textContent = on ? 'Desconectar' : 'Conectar con mi LIVE';
+      if (t.state === 'conectado' && $('i-demo').checked) { $('i-demo').click(); if (!this.director.real) this.director.restart(); }   // el LIVE empieza con la vida completa, sin daño de práctica
+    }; t.addEventListener('state', show); show();
     // Cada toque se ve: el botón cambia al instante y los errores quedan escritos (el aviso flotante lo tapa el panel).
     const go = $('t-go'), fail = (m) => { $('t-state').textContent = m; $('t-state').className = 'error'; $('t-state').scrollIntoView({ block: 'center', behavior: 'smooth' }); };
     $('f-live').noValidate = true;
     $('f-live').onsubmit = async (e) => {
-      e.preventDefault(); if (t.state !== 'apagado') { t.stop(); this.brain.setRemote(null); return; }
-      let base = $('t-base').value.trim() || (location.hostname.endsWith('github.io') ? '' : location.origin);
-      if (base && !/^https?:\/\//i.test(base)) base = 'https://' + base;
-      $('t-base').value = base; document.activeElement?.blur();
-      t.config({ base, key: $('t-key').value, host: $('t-host').value });
+      e.preventDefault(); if (t.state !== 'apagado') return t.stop();
+      let base = $('t-base').value.trim() || (location.hostname.endsWith('github.io') ? '' : location.origin); if (base && !/^https?:\/\//i.test(base)) base = 'https://' + base;
+      $('t-base').value = base; document.activeElement?.blur(); t.config({ base, key: $('t-key').value, host: $('t-host').value });
       if (!t.base) { $('f-live').querySelector('details').open = true; return fail('Falta la dirección de tu servidor.'); }
       if (!t.host) return fail('Escribe tu @usuario de TikTok.');
       if (!t.key) { $('f-live').querySelector('details').open = true; return fail('Falta la clave del panel.'); }
       go.disabled = true; go.textContent = 'Conectando… espera'; $('t-state').textContent = 'Despertando el servidor. Puede tardar 1 minuto.';
-      try { const s = await t.check(); this.brain.setRemote(s.ia ? (b) => t.post('/api/juzgar', b) : null); go.disabled = false; t.start(); $('t-state').scrollIntoView({ block: 'center', behavior: 'smooth' }); }
-      catch (err) { go.disabled = false; go.textContent = 'Conectar con mi LIVE'; fail(err.message); }
+      try { await t.check(); go.disabled = false; t.start(); $('t-state').scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (err) { go.disabled = false; go.textContent = 'Conectar con mi LIVE'; fail(err.message); }
     };
   }
-  /** Cambio de juez: luces, confeti, fanfarria, letrero y toga de otro color. Va en una capa aparte: no toca el turno en curso. */
-  newJudge({ mode, title, by, photo }) {
-    const { judge, cam, fx } = this.director; cam.peek('newjudge', 6);   // la cámara va al juez y ahí cambia de color
-    clearTimeout(this.st_); this.st_ = setTimeout(() => { judge.setStyle(mode); judge.setOwner(by); fx.burstStars(judge.root.position.clone().set(0, 7.6, -5.6), 16, 4, 1); this.sound.play('crown'); }, 1100); this.sound.play('fanfare'); this.director.fx.confettiBurst(); this.party?.remove(); clearTimeout(this.pt);
-    const p = (this.party = el('div')); p.id = 'party'; const sign = el('div'); sign.className = 'sign'; const who = el('span'); who.className = 'who'; who.textContent = (by.replace('@', '')[0] ?? '?').toUpperCase(); if (photo) { const i = el('img', '', { alt: '', referrerPolicy: 'no-referrer', src: photo }); i.onerror = () => i.remove(); who.append(i); }
-    sign.append(who, el('b', '¡NUEVO JUEZ!'), el('strong', title), el('em', '¡MUCHAS GRACIAS! 💛'), el('strong', by), el('span', 'Mil gracias por tu gran apoyo 🙌'));
-    for (let i = 0; i < 46; i++) { const c = el('i'); c.style.cssText = `left:${Math.random() * 100}%;background:hsl(${(i * 47) % 360} 90% 60%);animation-delay:${Math.random() * 0.8}s;animation-duration:${1.6 + Math.random() * 1.4}s`; p.append(c); }
-    p.append(sign); $('stage').append(p); this.pt = setTimeout(() => p.remove(), 6000);
-  }
-  tell() { const n = this.news.shift(); this.telling = !!n; if (n) { this.toast(n, 2600); setTimeout(() => this.tell(), 2900); } }
   toast(t, ms = 2200) { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(this.tt); this.tt = setTimeout(() => e.classList.remove('on'), ms); }
   /** iPhone no permite pantalla completa real en páginas web: ahí se ocultan los controles igualmente. */
   async full(on) {

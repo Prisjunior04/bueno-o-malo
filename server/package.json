@@ -9,7 +9,6 @@
     "start": "node server.js"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.25.0",
     "tiktok-live-connector": "^2.6.0"
   }
 }

@@ -1,161 +1,117 @@
-// Director: reparte actores, ejecuta la secuencia de cada turno y sincroniza cámara, luces, juez y sonido.
+// Dirige los turnos: uno a la vez, primero regalos y después comentarios. Cada ataque es una secuencia (función generadora):
+//   yield 0.5            espera medio segundo de juego
+//   yield* this.tween()  ejecuta algo fotograma a fotograma durante un tiempo
 import * as T from '../vendor/three.bundle.js';
-import { Character, randomLook } from './character.js';
-import { NameTag } from './fx.js';
-import { clamp, damp, lerp, smooth, easeOut, rand } from './util.js';
-
-const SLOTS = [[-2.62, 1.9], [-2.55, 2.95], [-2.35, 4.0], [-2.15, 5.05]].map(([x, z]) => new T.Vector3(x, 0, z));
-const SPAWN = new T.Vector3(-2.3, 0, 9.5), CENTER = new T.Vector3(0, 0, 0.1);
-const GP = new T.Vector3(-3.25, 0, -3.4), GF = new T.Vector3(0.2955, 0, 0.9553), BP = new T.Vector3(3.25, 0, -3.4), BF = new T.Vector3(-0.2955, 0, 0.9553), TR = new T.Vector3(2.95, 0.44, 0.15);
-const PH = 0.36, WALK = 0.83, HAPPY = 1.24;
-function ground(x, z) {
-  const r = Math.hypot(x, z); let h = PH * smooth((2.68 - r) / 0.5);
-  for (const [P, F] of [[GP, GF], [BP, BF]]) { const dx = x - P.x, dz = z - P.z, t = dx * F.x + dz * F.z, s = Math.abs(dx * F.z - dz * F.x); if (s < 1.9 && t < 1.3) h = Math.max(h, 0.3 * smooth((1.2 - t) / 0.65)); } return h;
-}
-
-const TALL = new Set(['gorro', 'helice', 'fiesta', 'cresta', 'afro']);   // con estos, la etiqueta sube para que no la tapen
-class Actor {
-  constructor(gltf, clone, scene, mirror) { this.ch = new Character(gltf, clone); scene.add(this.ch.root); this.tag = new NameTag(scene, mirror); this.path = []; this.pos = this.ch.root.position; this.yaw = 0; this.yawTo = 0; this.free = true; this.air = false; }
-  dress(p, look) { this.p = p; this.look = look; this.ch.setLook(look); this.ch.reset(); this.ch.root.visible = true; this.free = false; this.air = false; this.path = []; this.tag.set(p.name, 'wait'); this.tag.to = 1; this.tag.k = 0; }
-  hide() { this.free = true; this.ch.root.visible = false; this.ch.crown.visible = false; this.tag.to = 0; this.tag.k = 0; this.tag.s.visible = false; this.path = []; this.p = null; }
-  go(pts, speed = 1.5, anim = 'walk', then = 'idle') { this.path = pts.map((p) => p.clone()); this.speed = speed; this.then = then; this.ch.play(anim, 0.18, speed / (anim === 'happy' ? HAPPY : WALK) / this.look.scale); }
-  get moving() { return this.path.length > 0; }
-  update(dt, cam, sound) {
-    if (this.free) return; const q = this.pos;
-    if (this.path.length) {
-      let left = this.speed * dt; while (left > 0 && this.path.length) { const d = _v.copy(this.path[0]).sub(q).setY(0), L = d.length(); if (L <= left) { q.x = this.path[0].x; q.z = this.path[0].z; left -= L; this.path.shift(); } else { d.multiplyScalar(1 / L); q.addScaledVector(d, left); this.yawTo = Math.atan2(d.x, d.z); left = 0; } }
-      if (!this.path.length) this.ch.play(this.then, 0.25);
-    }
-    if (!this.air) q.y = damp(q.y, ground(q.x, q.z), 16, dt);
-    let dy = this.yawTo - this.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); this.yaw += dy * (1 - Math.exp(-9 * dt)); if (!this.air) this.ch.root.rotation.y = this.yaw;
-    this.ch.update(dt); this.ch.headPos(_v); const tall = this.look.extras.some((x) => TALL.has(x)) || TALL.has(this.look.hair); _v.y += (this.ch.crown.visible ? (tall ? 1.42 : 1.12) : tall ? 1.2 : 0.92) * this.look.scale * this.ch.squash.scale.y; const d = _v.distanceTo(cam.position); this.tag.update(dt, _v, clamp(d * 0.15, 0.95, 2.0), cam);
-  }
-}
+import { ATTACKS, GIFTS } from './moves.js';
+import { AXIS, SIDE, FACE } from './world.js';
+import { Fighter, HERO_LOOK, lookFor } from './fighter.js';
+import { COLORS } from './fx.js';
+import { clamp, lerp, smooth, easeOutBack, damp } from './util.js';
+const BACK = AXIS.clone().negate(), UP = new T.Vector3(0, 1, 0), Z0 = new T.Vector3();
 
 export class Director extends EventTarget {
-  constructor({ gltf, clone, scene, mirror, stage, judge, fx, cam, sound, queue, brain }) {
-    super(); Object.assign(this, { stage, judge, fx, cam, sound, queue, brain }); this.actors = Array.from({ length: 7 }, () => new Actor(gltf, clone, scene, mirror)); this.line = []; this.cur = null; this.score = { good: 0, bad: 0 }; this.num = 0; this.dt = 0; this.tasks = []; this.focus = new T.Vector3(0, 0.6, 0);
-    this.last = null; this.phase = 'idle'; queue.addEventListener('change', () => (this.dirty = true)); this.dirty = true; stage.score = this.score; stage.onTick = () => { if (this.phase === 'think') sound.play('tick', stage.scr.k); };
+  constructor({ gltf, scene, world, fx, cam, post, sound, turns, match }) {
+    super(); Object.assign(this, { scene, world, fx, cam, post, sound, turns, match, phase: 'idle', slow: 1, slowTo: 1, slowLeft: 0, rate: 1, idleT: 0, v: new T.Vector3(), w: new T.Vector3(), g: new T.Vector3(1, 1, 1), gTo: new T.Vector3(1, 1, 1), blurTo: 0, linesTo: 0, count: 0, base: 0 });
+    this.hero = new Fighter(gltf, scene, true); this.hero.dress(HERO_LOOK); this.hero.root.visible = true; this.hero.root.rotation.y = FACE; this.hero.play('idle', { fade: 0 }); this.guest = new Fighter(gltf, scene); this.guest.dress(lookFor('x')); this.d = 9; this.zoomCam = new T.PerspectiveCamera(38, 1, 0.1, 2600); this.zoom = false;
   }
-  emit(type, detail) { this.dispatchEvent(new CustomEvent(type, { detail })); }
-  // ---------- tareas en tiempo de juego (se pueden pausar y cancelar)
-  run(gen) { const t = { gen, wait: 0 }; this.tasks.push(t); return t; }
-  tick(dt) { this.dt = dt; for (const t of [...this.tasks]) { if (!this.tasks.includes(t)) continue; t.wait -= dt; let guard = 0; while (t.wait <= 0 && guard++ < 50) { const r = t.gen.next(); if (r.done) { this.tasks = this.tasks.filter((x) => x !== t); break; } if (!r.value) { t.wait = 0; break; } t.wait += r.value; } } }
-  *tween(d, fn) { let t = 0; while (t < d) { t = Math.min(d, t + this.dt); fn(t / d, t); yield 0; } }
-  *until(fn, max = 9) { let t = 0; while (!fn() && t < max) { t += this.dt; yield 0; } }
-
-  // ---------- fila visible: actor i <-> queue.list[i]
-  syncLine() {
-    this.dirty = false; const want = this.queue.peek(SLOTS.length);
-    // cada muñeco pertenece a una persona (por ID): si alguien avanza, camina con su nombre, su ropa y su frase
-    const had = this.line; for (const a of had) if (!want.some((p) => p.id === a.p.id)) a.hide(); this.line = [];
-    want.forEach((p, i) => {
-      let a = had.find((x) => !x.free && x.p.id === p.id); if (a) { this.line[i] = a; a.p = p; a.tag.set(p.name, 'wait'); } else { a = this.actors.find((x) => x.free && x !== this.cur); if (!a) return; a.dress(p, (p.look ??= randomLook())); a.pos.copy(SPAWN); a.pos.z += this.first ? 0 : 0; a.yaw = a.yawTo = Math.PI; this.line[i] = a; if (!this.ready) { a.pos.copy(SLOTS[i]); a.yaw = a.yawTo = 0.75; a.slot = i; a.ch.play('idle', 0); } else a.slot = -1; }
-      if (a.slot !== i) { a.slot = i; a.go([SLOTS[i]], 1.35); }
-    }); this.line = this.line.filter(Boolean);
-  }
-  idleLine(dt) { for (const a of this.line) if (!a.moving) { a.yawTo = 0.75; const t = this.phase === 'think' || this.phase === 'verdict'; a.ch.headTo.set(t ? 0.75 : 0.45, t ? -0.25 : 0); a.ch.lookTo.set(0.45, 0.1); a.ch.setFace(this.phase === 'bad' ? 'shock' : this.phase === 'good' ? 'joy' : t ? 'worried' : 'smile'); } else { a.ch.headTo.set(0, 0); a.ch.lookTo.set(0, 0); } }
-
-  start() { this.syncLine(); this.ready = true; this.cam.shot('title', 0); this.cam.shot('wide', 1.1); this.run(this.main()); }
-  *main() { yield 1.6; for (;;) { if (this.replayAsked && this.last) yield* this.replayTurn(); else if (this.queue.size && this.line.length) yield* this.turn(); else { this.phase = 'idle'; this.cam.shot('wide', 1.5); yield 0.4; } } }
-  pathIn(a) { a.go([new T.Vector3(-1.7, 0, 1.3), CENTER], 1.75, 'walk'); }
-
-  *turn() {
-    const { cam, stage, judge, sound } = this; this.syncLine(); const a = this.line.shift(); this.cur = a; this.num++; const p = this.queue.next(); a.p = p; p.judge = this.brain.mode; this.brain.study(p); a.slot = -1; a.verdict = null; this.phase = 'enter'; this.syncLine(); a.tag.set(p.name, 'live');
-    // 1. entra el participante
-    stage.setMood('show'); stage.laugh = false; judge.play('idle'); judge.setFace('neutral'); judge.lookTo.set(0, -0.5); judge.needleTo = 0; stage.showScreen('name', { name: p.name, num: this.num }); cam.shot('enter', 1.9); cam.follow((t) => { t.x = clamp(a.pos.x * 0.8, -2.3, 0); });
-    this.pathIn(a); a.ch.setFace('smile'); this.emit('turn', { p, num: this.num }); yield* this.until(() => !a.moving);
-    // 2. saluda y se lee su comentario
-    a.yawTo = 0.1; a.ch.play('wave', 0.25); cam.shot('comment', 2.2, [-0.12, 0.02, -0.12]); this.emit('card', { p, num: this.num }); sound.play('card'); yield 1.7; a.ch.play('idle', 0.35); yield clamp(p.comment.length * 0.030, 0.5, 2.2);
-    for (let again = false; ; again = true) {
-      yield* this.judging(a); yield* this.until(() => this.brain.ready(p), 6); const v = this.brain.decide(p);
-      if (v !== 'none') { p.closed = true; a.verdict = v; yield* this.verdict(a, true); return; }
-      if (again || p.manual || !(yield* this.clarify(a))) { yield* this.undecided(a); return; }
+  emit(n, detail) { this.dispatchEvent(new CustomEvent(n, { detail })); }
+  // --- utilidades de escena
+  place(d, y = 0, side = 0) { this.d = d; this.guest.root.position.copy(AXIS).multiplyScalar(d).addScaledVector(SIDE, side).setY(y); this.world.sun.target.position.set(0, 0, 0); }
+  turnGuest(k) { this.guest.root.rotation.y = FACE + Math.PI * (1 - k); }                       // k = 0 mira al protagonista, 1 se marcha
+  *tween(T_, fn) { let t = 0; while (t < T_) { fn(clamp(t / T_), t); t += yield 0; } fn(1, T_); }
+  freeze(f, real) { this.slow = f; this.slowLeft = real; }
+  mood(r, g, b) { this.gTo.set(r, g, b); }
+  flash(c, a) { this.post.U.flash.value.set(...c, a); }
+  react(name, face = 'hurt') { this.hero.play(name, { once: true, fade: 0.04 }); this.hero.face(face); this.heroBack = this.hero.acts[name].getClip().duration; }
+  steps(every, vol = 1) { this.stepT = (this.stepT ?? 0) - this.dt; if (this.stepT <= 0) { this.stepT = every; this.sound.play('step', vol); this.fx.dust(this.guest.root.position, 2, 0.7); } }
+  // --- bucle de turnos
+  start() { this.main = this.loop(); this.wait = 0; }
+  *loop() {
+    for (;;) {
+      if (this.match.over) { this.phase = 'over'; return; } const t = this.turns.next(); if (!t) { this.phase = 'idle'; yield 0.1; continue; } this.idleT = 0; this.count++; if (!t.demo) this.real = true;
+      const G = this.guest, n = this.turns.comments; this.rate = t.kind === 'comment' ? (n > 25 ? 1.8 : n > 8 ? 1.35 : 1) : 1; G.stop(); G.dress(lookFor(t.id)); G.face('focus', true); G.aura('#ff3010', 0); G.U.uAuraK.value = 0; this.turnGuest(0); this.phase = t.move; this.emit('turn', t);
+      yield* (t.kind === 'comment' ? this.punchTurn(t) : this[t.move](t)); G.root.visible = false; this.rate = 1; this.turns.done(); this.emit('done', t);
+      if (this.match.over) { yield* this.defeat(t); return; } yield 0.12;
     }
   }
-  /** Sin veredicto: nada de cocotazo. Se le pide a esa misma persona que cuente qué hizo. @returns true si aclaró */
-  *clarify(a) {
-    const p = a.p; this.calm(a, 'ask'); this.emit('ask', { p }); yield* this.until(() => p.pending || p.manual, p.demo ? 3 : 15);
-    if (p.manual) return p.manual !== 'none'; if (!p.pending) return false;
-    this.queue.restate(p, p.pending); this.brain.study(p); this.emit('card', { p, num: this.num }); this.sound.play('card'); yield 1.6; return true;
-  }
-  calm(a, phase) { const { cam, stage, judge, sound } = this; this.phase = phase; sound.duck(false); stage.setMood('show'); stage.showScreen('name', { name: a.p.name, num: this.num }); judge.wild = 0; judge.needleTo = 0; judge.setFace('neutral'); judge.play('idle', 0.5); judge.talk = 0.6; sound.play('talk'); cam.shot('comment', 2.2, [-0.05, 0.01, -0.05]); a.yawTo = 0.1; a.ch.headTo.set(0, 0); a.ch.lookTo.set(0, 0.1); a.ch.setFace('neutral'); a.ch.play('idle', 0.35); }
-  /** Se va caminando, sin puntos ni castigo. */
-  *undecided(a) {
-    const p = a.p; p.closed = true; this.calm(a, 'none'); this.emit('undecided', { p }); yield 1.5; a.ch.setFace('smile');
-    a.go([new T.Vector3(1.2, 0, 2.7), new T.Vector3(2.4, 0, 9.5)], 1.75); this.cam.shot('wide', 1.5); yield* this.until(() => !a.moving, 7); yield* this.finish(a);
-  }
-  *judging(a) {
-    const { cam, stage, judge, sound } = this;
-    // 3. la cámara va al juez, que lee el comentario
-    this.phase = 'read'; cam.shot('judge', 2.3, [-0.10, 0.05, -0.25]); judge.setFace('read'); judge.talk = 0.6; sound.play('talk'); a.yawTo = 0.72; a.ch.play('nervous', 0.4); a.ch.setFace('nervous'); a.ch.headTo.set(0.38, -0.2); a.ch.lookTo.set(0.75, 0.45); this.par(this.scan(1.1)); yield 1.25;
-    // 4. suspenso: luces bajas, ruleta de pantallas y aguja loca
-    this.phase = 'think'; stage.setMood('think'); stage.showScreen('think'); stage.scr.step = 0.13; judge.play('think', 0.4); judge.setFace('think'); judge.wild = 1; sound.duck(true); sound.play('suspense', 3.7); cam.shot('judgeClose', 1.3, [0.25, 0.02, -0.16]); this.emit('think'); this.par(this.scan(3.6)); yield 1.45;
-    cam.shot('nervous', 0, [-0.15, 0.03, -0.22]); a.ch.setFace('worried'); yield 1.25; stage.scr.step = 0.24; a.ch.setFace('nervous'); cam.shot('buttons', 0, [0, -0.08, -0.35]); yield 0.55;
-  }
-  *scan(d) { let t = 0; while (t < d) { t += this.dt; this.judge.lookTo.set(Math.sin(t * 6) * 0.8, this.phase === 'read' ? -0.6 : -0.2); yield 0; } this.judge.lookTo.set(0, -0.3); }
-  par(g) { return this.run(g); }
+  damage(t) { const n = this.match.hit(t.damage, t); this.emit('hit', { turn: t, damage: n }); return n; }
 
-  // ---------- veredicto: a.verdict ya viene decidido por el significado de la frase (o por la corrección manual)
-  *verdict(a, count) {
-    const { stage, judge, sound } = this; const v = a.verdict, good = v === 'good'; this.phase = 'verdict'; this.last = { p: a.p, look: a.look, v }; if (!count) { a.ch.setFace('worried'); }
-    judge.play('slam_' + v, 0.16, 1.15); judge.setFace('shout'); judge.lookTo.set(good ? -0.5 : 0.5, -0.8); yield 0.42; sound.play('whoosh'); yield 0.33;
-    // 5. ¡golpe al botón!
-    stage.hitBtn(v); sound.play('button', good); this.cam.shake(good ? 0.5 : 0.8); judge.wild = 0; judge.needleTo = good ? -0.95 : 0.95; judge.setFace(v); stage.showScreen(v); stage.setMood(v); stage.portalKick[v] = 1; a.tag.set(a.p.name, v);
-    if (count) this.score[good ? 'good' : 'bad']++; this.emit('verdict', { v, score: this.score, p: a.p }); this.phase = v; yield 0.38; if (good) yield* this.good(a); else yield* this.bad(a); yield* this.finish(a);
+  // --- comentarios: entra, golpea y se va
+  *punchTurn(t) {
+    const A = ATTACKS[t.move], G = this.guest; this.cam.shot(['fight', 'fight2', 'fight', 'fight3'][this.count % 4], 3.2); G.root.visible = true; G.play('run', { fade: 0, speed: 1.12 }); const from = 5.4; this.place(from); yield* this.tween((from - A.dist) / 5, (k) => { this.place(lerp(from, A.dist, k)); this.steps(0.22); });
+    G.play(A.clip, { once: true, fade: 0.09 }); G.face('shout'); this.sound.play('whoosh', 0.6, A.hit - 0.12); yield A.hit; this.connect(t, A); const L = G.acts[A.clip].getClip().duration; if (this.match.over) { yield L - A.hit; yield 0.5; return; } yield L - A.hit - 0.1;
+    G.face('happy'); G.play('run', { fade: 0.14, speed: 1.12 }); yield* this.tween(0.95, (k, s) => { const q = smooth(s / 0.26); this.turnGuest(q); this.place(A.dist + Math.max(0, s - 0.10) * 5); this.steps(0.22); });
   }
-  *good(a) {
-    const { cam, stage, judge, sound, fx } = this, ch = a.ch;
-    cam.shot('winner', 0, [0.10, 0, -0.08]); a.yawTo = 0; ch.headTo.set(0, 0); ch.lookTo.set(0, 0.1); ch.setFace('shock'); ch.play('idle', 0.3); sound.play('fanfare'); judge.play('cheer', 0.3); yield 0.35;
-    ch.giveCrown(); yield 0.42; sound.play('crown'); ch.U.uFlash.value = 0.5; fx.burstStars(ch.headPos(_v).clone().setY(_v.y + 0.5), 9, 2.6, 0.55); this.par(this.tween(0.8, (k) => (ch.U.uFlash.value = 0.5 * (1 - k)))); ch.setFace('joy'); ch.play('victory', 0.2); fx.confettiBurst(); sound.play('confetti'); sound.play('cheer', 4.2); yield 1.75;
-    cam.shot('winner', 1.4, [-0.25, 0.10, 0.25]); yield 1.5; ch.play('dance', 0.3); ch.setFace('proud'); yield 1.5;
-    // portal dorado
-    stage.doorsTo = 1; sound.play('door'); cam.shot('gold', 1.9, [-0.12, 0, -0.22]); ch.setFace('joy'); a.go([new T.Vector3(-1.5, 0, -1.0), GP.clone().addScaledVector(GF, 1.35), GP.clone().addScaledVector(GF, -0.05)], 1.75, 'happy', 'happy'); const end = GP.clone().addScaledVector(GF, 0.35);
-    yield* this.until(() => a.pos.distanceTo(_v.copy(end).setY(a.pos.y)) < 0.25, 5); a.tag.to = 0; sound.play('portal'); stage.portalKick.good = 1.2; fx.burstStars(_v.set(a.pos.x, 1.6, a.pos.z + 0.3).clone(), 12, 3.2, 0.6);
-    yield* this.tween(0.30, (k) => { ch.U.uFlash.value = k * 3; ch.root.scale.setScalar(1 - 0.92 * k * k); a.pos.y = ground(a.pos.x, a.pos.z) + k * 0.8; }); a.hide(); ch.root.scale.setScalar(1); stage.doorsTo = 0; yield 0.55;
+  connect(t, A) {
+    const p = this.guest.hand(A.hand, this.v); this.lastHit = { p: p.clone(), clip: A.clip }; this.fx.hit(p, BACK, A.power); this.sound.play('punch', A.power); this.cam.shake(0.25 + A.power * 0.35); this.hero.U.uFlash.value = 0.4; this.damage(t); this.freeze(0.08, 0.05 + 0.03 * A.power);
+    if (this.match.over) { this.fx.meteor(this.w.set(0, 1.2, 0), BACK); this.breakHero(BACK, 4, 5, 4.5, '#ff4a1a'); this.freeze(0.2, 0.9); } else this.react(A.react);
   }
-  *bad(a) {
-    const { cam, stage, judge, sound, fx } = this, ch = a.ch, S = ch.squash, sc = a.look.scale;
-    cam.shot('bonk', 0, [0.1, 0.02, -0.05]); a.yawTo = 0.15; ch.headTo.set(0, 0); ch.lookTo.set(0, 0); ch.play('idle', 0.2); ch.setFace('worried'); sound.play('ooh'); judge.play('laugh', 0.4); stage.eyeAt.set(0, 1.4, 0); stage.lidTo = 0.15; a.tag.to = 0; yield 0.35;
-    // baja el guante y el personaje mira arriba
-    const top = PH + 1.90 * sc, over = top + 1.25; sound.play('glove'); ch.play('scared', 0.25); ch.setFace('shock'); ch.lookTo.set(0, 1);
-    yield* this.tween(0.85, (k) => fx.setGlove(a.pos.x, lerp(9.5, over, easeOut(k)) + Math.sin(k * 14) * 0.12 * k, a.pos.z, Math.sin(k * 9) * 0.10));
-    yield* this.tween(0.55, (k, t) => fx.setGlove(a.pos.x, over + Math.sin(t * 9) * 0.05, a.pos.z, Math.sin(t * 7) * 0.12)); yield* this.tween(0.20, (k) => { fx.gSq = 1 + 0.12 * k; fx.setGlove(a.pos.x, over + 0.75 * smooth(k), a.pos.z, 0); });
-    yield* this.tween(0.085, (k) => { fx.gSq = 1.25; fx.setGlove(a.pos.x, lerp(over + 0.75, top - 0.05, k * k), a.pos.z, 0); });
-    // ¡POC!
-    sound.play('poc'); cam.shake(1.3); ch.headPos(_v); fx.bang(_v.clone().add(new T.Vector3(0.30, 0.95, 0.9)), 1.75); fx.shock(new T.Vector3(a.pos.x, PH + 0.03, a.pos.z)); fx.burstStars(_v.clone().setY(_v.y + 0.3), 14, 4.2, 0.85); ch.setFace('bonk'); this.emit('poc');
-    const sq = (y) => S.scale.set(1 / Math.sqrt(y), y, 1 / Math.sqrt(y));
-    yield* this.tween(0.07, (k) => { const y = lerp(1, 0.42, k); sq(y); fx.gSq = lerp(1.25, 0.72, k); fx.setGlove(a.pos.x, PH + 1.88 * sc * y, a.pos.z); }); yield* this.tween(0.13, () => { sq(0.42); fx.setGlove(a.pos.x, PH + 1.88 * sc * 0.42, a.pos.z); });
-    sound.play('laugh', 2); stage.laugh = true; sound.play('birds'); ch.setFace('dizzy'); ch.play('dizzy', 0.1); fx.orbitStars(ch, 1.75);
-    this.par(this.tween(0.8, (k) => { fx.gSq = 1 + 0.25 * Math.sin(k * 22) * (1 - k); fx.setGlove(a.pos.x, PH + 1.88 * sc * 0.42 + 10 * smooth(k), a.pos.z, Math.sin(k * 12) * 0.08); if (k === 1) fx.hideGlove(); }));
-    yield* this.tween(1.35, (k, t) => sq(1 - 0.58 * Math.exp(-t * 3.6) * Math.cos(t * 17)));
-    // sale disparado como un resorte hacia el trampolín
-    yield* this.tween(0.24, (k) => sq(lerp(1, 0.55, smooth(k)))); sound.play('boing', 0.9); a.air = true; ch.play('tumble', 0.1); ch.setFace('yell'); cam.shot('fly', 3.4); cam.follow((t) => { t.x = lerp(0.6, a.pos.x, 0.55); t.y = lerp(1.7, a.pos.y + 0.6, 0.5); }); stage.eyeAt = a.pos; stage.tongueTo = 1; stage.lidTo = 0.0;
-    const from = a.pos.clone(), yaw0 = ch.root.rotation.y, fly = (A, Bp, h, k) => { a.pos.lerpVectors(A, Bp, k); a.pos.y = lerp(A.y, Bp.y, k) + 4 * h * k * (1 - k); }; const pv = 0.95 * sc;
-    const spin = (r, z = 0) => { S.rotation.set(r, 0, z); S.position.set(0, pv, 0).sub(_v2.set(0, pv, 0).applyEuler(S.rotation)); };
-    yield* this.tween(0.95, (k, t) => { fly(from, TR, 1.6, k); sq(1 + 0.30 * Math.exp(-t * 7) + 0.10 * Math.sin(k * 3.14)); spin(-6.2832 * smooth(k), 0); ch.root.rotation.y = yaw0 + 0.9 * k; });
-    spin(0); stage.bounceBed(9); sound.play('boing', 1.25); cam.shake(0.35); fx.burstStars(_v.copy(a.pos).setY(0.6).clone(), 7, 2.6, 0.5); const y0 = ch.root.rotation.y; cam.shot('mouth', 2.6); cam.follow((t) => { t.y = lerp(2.0, a.pos.y + 0.8, 0.45); });
-    yield* this.tween(0.26, (k) => { const q = Math.sin(k * 3.14159); a.pos.y = TR.y + Math.min(0, stage.bed); sq(1 - 0.42 * q); }); sound.play('whoosh'); const A2 = a.pos.clone().setY(TR.y), B2 = BP.clone().addScaledVector(BF, 0.1).setY(0.75);
-    yield* this.tween(0.95, (k, t) => { fly(A2, B2, 1.25, k); sq(1 + 0.32 * Math.exp(-t * 6)); spin(-12.566 * smooth(k)); ch.root.rotation.y = y0 + 1.4 * k; ch.root.scale.setScalar(1 - 0.38 * smooth((k - 0.45) / 0.55)); });
-    // el portal se lo traga
-    sound.play('gulp'); a.hide(); ch.root.scale.setScalar(1); stage.portalKick.bad = 1.3; stage.tongueTo = 0; stage.lidTo = 1; cam.shake(0.35); fx.burstStars(_v.set(3.0, 1.6, -2.5).clone(), 12, 3, 0.6); yield 0.75; stage.lidTo = 0.45; stage.portalKick.bad = 0.8; fx.burstStars(_v.set(3.0, 1.4, -2.3).clone(), 5, 2.2, 0.5); yield 0.45;
-  }
-  *finish(a) { a.hide(); this.reset(); this.cur = null; this.queue.current = null; this.phase = 'next'; this.emit('done'); this.cam.shot('wide', 1.7); this.stage.showScreen('title'); yield 1.1; }
-  reset() { const { stage, fx, judge } = this; stage.setMood('show'); stage.laugh = false; stage.doorsTo = 0; stage.tongueTo = 0; stage.lidTo = 0.45; stage.eyeAt = new T.Vector3(0, 1.5, 3); fx.hideGlove(); fx.gSq = 1; judge.wild = 0; judge.needleTo = 0; judge.play('idle', 0.5); judge.setFace('neutral'); this.sound.duck(false); this.cam.track = null; }
+  breakHero(dir, pow, spread, up, hot) { this.heroBack = 0; this.hero.face('dizzy', true); this.hero.shatter({ dir, pow, spread, up, hot }); this.emit('broken'); }
 
-  *replayTurn() {
-    this.replayAsked = false; const L = this.last, a = this.actors.find((x) => x.free); a.dress(L.p, L.look); a.pos.copy(CENTER); a.pos.y = PH; a.yaw = a.yawTo = 0; a.verdict = L.v; a.slot = -1; this.cur = a; this.emit('card', { p: L.p, num: this.num, replay: true }); a.ch.play('idle', 0); this.cam.shot('buttons', 0, [0, -0.08, -0.3]); this.stage.showScreen('think'); yield 0.5; yield* this.verdict(a, false);
+  // --- REGALO 1 · Puño Meteórico: 1 km de carrera; el puño gigante solo aparece al llegar
+  *meteoro(t) {
+    const G = this.guest, H = this.hero, fx = this.fx; G.root.visible = true; this.place(1000); G.aura('#ff2210', 0.5); G.play('charge', { once: true, fade: 0 }); this.cam.shot('horizon', 0, [0.10, -0.04, 0]); this.zoom = true; this.mood(0.92, 0.80, 0.80); this.sound.duck(true); this.sound.play('charge', 1.1); this.emit('distance', 1000);
+    yield* this.tween(1.15, (k) => { G.aura('#ff2210', 0.4 + 0.7 * k); if (Math.random() < 0.5) fx.trail(G.hand('R', this.v), COLORS.RED, 0.3); });
+    H.play('brace', { once: true, fade: 0.3 }); H.face('focus'); G.play('sprint', { fade: 0.1, speed: 1.9 }); G.face('shout'); this.sound.play('rocket', 2.3); this.linesTo = 0.35;
+    yield* this.tween(2.15, (k) => { const d = 1000 - 978 * (k < 0.12 ? k * 0.35 : 0.042 + 0.958 * ((k - 0.12) / 0.88) ** 1.55); this.place(d); this.emit('distance', d); this.blurTo = 0.02 + 0.07 * k; this.cam.shake(0.05 + 0.22 * k * k); if (k > 0.55) H.face('shock');
+      const ahead = Math.max(6, d * 0.05), p = this.v.copy(AXIS).multiplyScalar(d - ahead).setY(1), z = Math.max(0.35, d * 0.009);   // el destello va por delante: no quema el recuadro
+      fx.light.add({ x: p.x, y: p.y, z: p.z, size: z * 2.6, life: 0.09, c: COLORS.RED, fin: 0.01 }); fx.light.add({ x: p.x, y: p.y, z: p.z, size: z, life: 0.08, c: COLORS.WHITE, fin: 0.01 });
+      for (let i = 0; i < 2; i++) fx.smoke.add({ x: p.x + (Math.random() - 0.5) * 5, y: 0.6, z: p.z + (Math.random() - 0.5) * 5, vy: 2 + z, vx: (Math.random() - 0.5) * 6, vz: (Math.random() - 0.5) * 6, kind: 1, size: 0.8 + z * 1.4, grow: 5, a: 0.55, life: 0.9, drag: 1, c: [0.75, 0.62, 0.48], delay: 0.05 }); });
+    // llegada: corte lateral, cámara lenta y aparición del puño
+    this.zoom = false; this.emit('distance', null); this.cam.shot('impact', 0, [-0.25, -0.5, 0]); this.blurTo = 0; this.post.U.blur.value = 0; this.linesTo = 0.5; this.freeze(1, 0); this.slowTo = 0.5; G.play('smash', { once: true, fade: 0.05 }); this.sound.play('giant'); const F = fx.fist, size = 3.3; F.quaternion.setFromUnitVectors(this.w.set(0, 0, 1), BACK); const END = 4.0;
+    yield* this.tween(0.62, (k, s) => { this.place(END + 17 * (1 - k) ** 2.1, 0.35 * Math.sin(Math.min(1, k * 1.2) * 1.57)); const q = clamp((s - 0.16) / 0.20); this.fistOn = q > 0; F.visible = q > 0; fx.fistU.uK.value = Math.min(1, q * 1.6); F.scale.setScalar(size * Math.max(0.05, easeOutBack(q, 1.3))); F.position.copy(AXIS).multiplyScalar(this.d - 2.0).setY(1.75); fx.trail(this.v.copy(F.position).addScaledVector(AXIS, 1), COLORS.RED, 0.5 * q + 0.1); if (q > 0) { H.face('shock'); fx.dust(this.v.copy(F.position), 2, 2.2); } });
+    const p = this.w.set(0, 1.35, 0); this.damage(t); this.sound.play('boom', 1.25); this.flash([1, 0.93, 0.88], 0.95); this.cam.shake(2.1); fx.meteor(p, BACK); this.world.gust(0, 0, 1.6); this.breakHero(BACK, 12, 4.5, 5.5, '#ff3a14'); this.freeze(0.05, 0.16); this.slowTo = 0.42; this.post.U.blur.value = 0.09; this.linesTo = 0.8; this.mood(1.05, 0.72, 0.66);
+    yield* this.tween(0.22, (k) => { this.place(lerp(END, 2.0, k), 0.35 * (1 - k)); F.position.copy(AXIS).multiplyScalar(lerp(2.0, -5.5, k)).setY(1.75); fx.fistU.uK.value = 1 - k * k; }); F.visible = false; this.fistOn = false; G.play('land', { once: true, fade: 0.08 }); G.aura('#ff2210', 0); this.cam.shot('blast', 1.6); this.blurTo = 0.02; this.linesTo = 0; yield* this.tween(0.45, (k) => { this.place(lerp(2.0, 1.55, k)); fx.dust(G.root.position, 1, 1); }); this.slowTo = 1; yield 0.7; yield* this.finish(t);
   }
-  abort() { this.tasks = []; this.phase = 'next'; if (this.queue.current) { this.queue.current.closed = true; this.queue.current = null; } if (this.cur) { this.fx.burstStars(_v.copy(this.cur.pos).setY(this.cur.pos.y + 1).clone(), 12, 3, 0.6); this.cur.hide(); this.cur.ch.root.scale.setScalar(1); this.cur = null; } this.reset(); this.emit('done'); this.stage.showScreen('title'); }
-  // ---------- órdenes del panel
-  skip() { if (!this.cur) return false; this.abort(); this.cam.shot('wide', 3); this.run(this.afterSkip()); return true; }
-  *afterSkip() { yield 0.5; yield* this.main(); }
-  /** @returns 'now' | 'later' | null */
-  replay() { if (!this.last) return null; this.replayAsked = true; if (this.cur && !['good', 'bad'].includes(this.phase)) return 'later'; if (this.cur) this.abort(); else this.tasks = []; this.run(this.afterSkip()); return 'now'; }
-  resetScore() { this.score.good = this.score.bad = 0; this.emit('score', this.score); if (['title', 'name'].includes(this.stage.scr.mode)) this.stage.drawScreens(); }
 
-  update(dt, camera) {
-    this.tick(dt); if (this.dirty && this.ready) this.syncLine(); this.idleLine(dt); if (this.cur) this.focus.copy(this.cur.pos); else this.focus.set(0, 0.5, 0); for (const a of this.actors) a.update(dt, camera);
+  // --- REGALO 2 · Puño Solar: 5 pasos cortos, preparación y explosión de energía
+  *solar(t) {
+    const G = this.guest, H = this.hero, fx = this.fx, D = 1.72; this.cam.shot('steps', 0, [-0.35, 0.1, -0.05]); this.place(D); G.root.visible = true; G.play('steps5', { once: true, fade: 0 }); G.aura('#ffb020', 0.35); this.mood(1.02, 0.94, 0.80); const s0 = this.v.copy(AXIS).multiplyScalar(D + 1.95); fx.ring(s0.clone().setY(0.06), { r: 2, d: 0.6, c: COLORS.GOLD }); fx.sparks(s0.clone().setY(0.4), 24, 0.35, Z0); this.sound.play('appear'); this.paces = 0;
+    // pies: instantes en que cada paso toca el suelo (blender/luchador.py: PLAN)
+    const LAND = [0.37, 0.73, 1.09, 1.45, 1.81], WHERE = [-1.52, -1.10, -0.66, -0.20, 0.20]; yield* this.tween(2.1, (k, s) => { while (this.paces < 5 && s >= LAND[this.paces]) { const p = this.v.copy(AXIS).multiplyScalar(D - WHERE[this.paces]).setY(0.05); fx.dust(p, 5, 0.9); fx.ring(p, { r: 0.7, d: 0.4, c: COLORS.GOLD, a: 0.6 }); this.sound.play('step', 2.2); this.cam.shake(0.10); this.paces++; this.emit('pace', this.paces); } });
+    H.play('brace', { once: true, fade: 0.25 }); H.face('focus'); G.play('charge', { once: true, fade: 0.16 }); G.aura('#ffb020', 1.1); this.cam.shot('charge', 0, [0.10, -0.75, 0]); this.mood(0.62, 0.44, 0.30); this.sound.duck(true); this.sound.play('charge', 1.4); fx.lamp(this.v.copy(AXIS).multiplyScalar(D).setY(1.2), '#ffb030', 40, 3);
+    yield* this.tween(1.4, (k) => { const p = G.hand('R', this.v); fx.gather(p, k); fx.flare(p, 1.0 + 2.6 * k, 0.12, [1.5, 0.85, 0.2], 0.25 + 0.35 * k); this.cam.shake(0.04 + 0.14 * k); if (k > 0.7) H.face('shock'); }); this.slowTo = 0.55; G.play('solarPunch', { once: true, fade: 0 }); G.face('shout'); this.sound.play('whoosh', 1.4);
+    yield* this.tween(0.18, () => fx.trail(G.hand('R', this.v), COLORS.GOLD, 0.5)); const p = this.w.copy(G.hand('R', this.v)); this.lastHit = { p: p.clone(), clip: 'solarPunch' }; p.set(0, 1.35, 0); this.damage(t); this.sound.play('sun'); this.flash([1, 0.93, 0.62], 1); this.cam.shake(1.5); fx.solar(p, BACK); this.world.gust(0, 0, 1.2); this.breakHero(BACK, 2.2, 7.5, 6, '#ffb52a'); this.freeze(0.06, 0.14); this.slowTo = 0.4; this.mood(1.25, 1.0, 0.62); this.cam.shot('burst', 2.4); G.aura('#ffb020', 0.4);
+    yield 0.45; this.slowTo = 1; this.mood(1.08, 0.98, 0.84); yield 0.9; yield* this.finish(t);
+  }
+
+  // --- REGALO 3 · Ráfaga Imparable: decenas de golpes consecutivos
+  *rafaga(t) {
+    const G = this.guest, H = this.hero, fx = this.fx, D = 1.34; this.cam.shot('rush', 0, [0.1, 0.05, 0]); G.root.visible = true; G.play('run', { fade: 0, speed: 1.25 }); yield* this.tween(0.95, (k) => { this.place(lerp(6.6, D, k)); this.steps(0.2); }); G.play('charge', { once: true, fade: 0.14, speed: 1.7 }); G.aura('#ff4a10', 0.9); this.sound.play('charge', 0.55); this.sound.duck(true); this.mood(0.80, 0.56, 0.48); yield 0.5;
+    G.play('barrage', { fade: 0.08 }); G.face('shout'); H.play('shaken', { fade: 0.08 }); H.face('hurt'); this.linesTo = 0.30; let next = 0, hits = 0, rain = 0; const TIME = 3.7; this.combo = 0; const chest = new T.Vector3(), face = new T.Vector3();
+    yield* this.tween(TIME, (k, s) => {
+      G.root.updateMatrixWorld(true); G.bones.chest.getWorldPosition(chest); chest.y += 0.15; H.bones.chest.getWorldPosition(face); face.y += 0.18; face.addScaledVector(AXIS, 0.2); G.acts.barrage.timeScale = 1 + 0.35 * k; H.acts.shaken.timeScale = 1 + 0.35 * k;
+      for (rain += this.dt * (70 + 70 * k); rain > 1; rain--) fx.punch(chest, face, 0.16);
+      while (s >= next) { next += 0.080 / (1 + 0.35 * k); hits++; const p = this.v.copy(face); p.x += (Math.random() - 0.5) * 0.4; p.y += (Math.random() - 0.4) * 0.6; p.z += (Math.random() - 0.5) * 0.4; fx.light.add({ x: p.x, y: p.y, z: p.z, kind: 3, size: 0.45 + Math.random() * 0.35, life: 0.10, c: COLORS.FIRE, fin: 0.01, rot: Math.random() * 1.5 }); fx.sparks(p, 4, 0.55, BACK, COLORS.FIRE, COLORS.RED, 0.5); if (hits % 3 === 0) fx.ring(p, { r: 0.8, d: 0.2, c: COLORS.FIRE, dir: BACK, a: 0.7 }); fx.trail(G.hand(hits % 2 ? 'L' : 'R', this.v), COLORS.RED, 0.35); this.sound.play('rapid', hits); this.cam.shake(0.13 + 0.14 * k); H.U.uFlash.value = 0.35; this.combo = hits; this.emit('combo', hits); }
+      if (!this.rushed && s > 1.75) { this.rushed = true; this.cam.shot('rush2', 0, [0.10, -0.35, 0]); } this.blurTo = 0.015 + 0.03 * k; if (s % 0.5 < this.dt) fx.dust(this.v.copy(AXIS).multiplyScalar(0.4), 3, 1.2); }); this.rushed = false;
+    // remate
+    G.play('cross', { once: true, fade: 0.06, speed: 1.15, at: 0.08 }); this.sound.play('whoosh', 1.2); this.slowTo = 0.6; yield 0.24; const p = G.hand('R', this.v).clone(); this.lastHit = { p, clip: 'rafaga' }; this.damage(t); this.emit('combo', null); this.sound.play('boom', 0.85); this.flash([1, 0.62, 0.32], 0.7); this.cam.shake(1.1); fx.hit(p, BACK, 1.8); fx.ball(p, 1.7, 0.6, '#ff3a08', '#ffd27a'); fx.flare(p, 5, 0.5, [1.6, 0.6, 0.12], 0.7); fx.lamp(p, '#ff6020', 150, 0.6); fx.sparks(p, 90, 0.95, BACK, COLORS.FIRE, COLORS.RED); fx.wall(p, 14, 0.8); fx.cracks(this.w.set(0, 0, 0), 2.6, '#ff5a10'); this.world.gust(0, 0, 0.9); this.breakHero(BACK, 6, 3.2, 4, '#ff6a1a'); this.freeze(0.06, 0.12); this.slowTo = 0.5; this.linesTo = 0; this.blurTo = 0; this.cam.shot('burst', 2.6); G.aura('#ff4a10', 0);
+    yield 0.4; this.slowTo = 1; this.mood(1, 0.92, 0.88); yield 0.8; yield* this.finish(t);
+  }
+
+  /** Después de un regalo: el atacante se va y, si queda vida, el protagonista se reconstruye pieza por pieza. */
+  *finish() {
+    const G = this.guest; this.slowTo = 1; this.blurTo = this.linesTo = 0; G.aura('#fff', 0); if (this.match.over) return; G.play('cheer', { once: true, fade: 0.2 }); G.face('happy'); this.sound.play('cheer'); yield 1.05; G.play('run', { fade: 0.14, speed: 1.12 }); const d0 = this.d; yield* this.tween(0.95, (k, s) => { this.turnGuest(smooth(s / 0.26)); this.place(d0 + Math.max(0, s - 0.10) * 5); this.steps(0.22); }); G.root.visible = false; this.emit('left'); yield* this.rebuild();
+  }
+  *rebuild() {
+    const H = this.hero, fx = this.fx; this.phase = 'rebuild'; H.stop(); H.play('idle', { fade: 0 }); H.face('focus', true); this.cam.shot('rebuild', 2.2, [-0.12, -0.10, 0]); this.mood(1, 1, 1); this.sound.duck(false); fx.heal(2.4); this.emit('rebuild'); let n = 0;
+    yield* this.tween(2.7, (k) => { H.rebuild(k * 0.999); if (k > n / 22 && n < 20) { n++; this.sound.play('click', n); fx.light.add({ x: (Math.random() - 0.5) * 0.6, y: 0.2 + k * 1.8, z: (Math.random() - 0.5) * 0.5, kind: 3, size: 0.35, life: 0.2, c: COLORS.FIRE, fin: 0.05 }); } if (Math.random() < 0.6) fx.embers(Z0, 0.7, 1); }); H.rebuild(1); H.U.uFlash.value = 1.4; const p = this.v.set(0, 1.1, 0); fx.ring(this.w.set(0, 0.06, 0), { r: 4, d: 0.6, c: COLORS.WHITE }); fx.sparks(p, 40, 0.5, Z0, COLORS.WHITE, COLORS.GOLD); fx.flare(p, 2.6, 0.4, [1.2, 1.1, 0.9], 0.4); this.sound.play('whole'); H.play('power', { once: true, fade: 0.1 }); H.face('focus'); yield 0.5; H.face('shout'); this.sound.play('roar'); this.cam.shake(0.3); fx.dust(Z0, 10, 1.6); yield 0.75; H.face('calm'); H.play('idle', { fade: 0.25 }); yield 0.2;
+  }
+  // --- derrota
+  *defeat(t) {
+    const H = this.hero, fx = this.fx; this.phase = 'defeat'; this.cam.shot('defeat', 1.1, [0, -0.06, 0.03]); this.slowTo = 0.6; this.mood(0.62, 0.42, 0.50); this.sound.duck(true); this.sound.play('defeat'); yield 0.5; this.emit('defeat', t); this.slowTo = 1; yield* this.tween(3.6, (k) => { H.U.uGone.value = k; if (Math.random() < 0.9) fx.embers(this.v.copy(BACK).multiplyScalar(1.5), 3.2, 2); }); H.root.visible = false; this.phase = 'over'; this.emit('over', t);
+  }
+  /** Nueva partida: la pide el creador desde el panel. Los turnos que esperaban en las colas se conservan. */
+  restart() { const H = this.hero; this.fx.clear(); this.guest.root.visible = false; this.zoom = false; this.fistOn = false; this.emit('distance', null); this.emit('combo', null); this.emit('left'); H.root.visible = true; H.whole(); H.stop(); H.play('idle', { fade: 0 }); H.face('calm', true); this.heroBack = 0; this.slow = this.slowTo = 1; this.slowLeft = 0; this.rate = 1; this.blurTo = this.linesTo = 0; this.mood(1, 1, 1); this.rushed = false; this.sound.duck(false); this.turns.current = null; this.real = false; this.match.reset(); this.cam.shot('hero', 0); this.phase = 'idle'; this.start(); this.emit('restart'); }
+
+  update(real) {
+    if (this.slowLeft > 0) { this.slowLeft -= real; if (this.slowLeft <= 0) this.slow = this.slowTo; } else this.slow = damp(this.slow, this.slowTo, 9, real); const dt = (this.dt = real * this.slow * this.rate);
+    // avanza la secuencia; el sobrante de cada espera se arrastra para no perder precisión
+    if (this.main) { this.wait -= dt; let guard = 0; while (this.wait <= 0 && guard++ < 50) { const r = this.main.next(dt); if (r.done) { this.main = null; break; } if (r.value === 0) { this.wait = 0; break; } this.wait += r.value; } }
+    if (this.heroBack > 0 && (this.heroBack -= dt) <= 0.12) { this.heroBack = 0; this.hero.play('idle', { fade: 0.18 }); this.hero.face('calm'); }
+    if (this.phase === 'idle') { this.idleT += dt; if (this.idleT > 1.2 && this.cam.name !== 'hero') this.cam.shot('hero', 1.6); if (this.idleT > 7) { this.idleT = 1.3; this.hero.play('taunt', { once: true, fade: 0.2 }); this.hero.face('cocky'); this.heroBack = 2.2; } }
+    this.hero.update(dt); this.guest.update(dt); this.fx.update(dt, this.cam.c); this.world.update(dt); const U = this.post.U; this.g.lerp(this.gTo, 1 - Math.exp(-5 * real)); U.grade.value.setRGB(this.g.x, this.g.y, this.g.z); U.blur.value = damp(U.blur.value, this.blurTo, 8, real); U.lines.value = damp(U.lines.value, this.linesTo, 10, real); U.time.value += real; U.flash.value.w *= Math.exp(-7 * real); if (U.flash.value.w < 0.004) U.flash.value.w = 0;
+    if (this.zoom) { const c = this.zoomCam, g = this.guest.root.position; c.position.copy(g).addScaledVector(AXIS, -4.1).addScaledVector(SIDE, 2.4); c.position.y = 1.15; c.lookAt(this.v.copy(g).setY(1.12)); }
+    this.cam.update(dt, real);
   }
 }
-const _v = new T.Vector3(), _v2 = new T.Vector3();

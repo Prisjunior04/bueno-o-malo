@@ -9,5 +9,3 @@ services:
     envVars:
       - { key: CLAVE_PANEL, generateValue: true }   # clave para entrar al panel
       - { key: EULER_API_KEY, sync: false }         # opcional: sube el límite de conexiones a TikTok
-      - { key: ANTHROPIC_API_KEY, sync: false }     # opcional: juez con modelo de lenguaje
-      - { key: JUEZ_MODELO, sync: false }           # opcional: ID del modelo

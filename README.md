@@ -1,22 +1,34 @@
-# ¿Bueno o malo?
+# Golpea al Campeón (repositorio `bueno-o-malo`)
 
-Videojuego 3D vertical (9:16) para directos: un juez robot evalúa la acción que cuenta cada participante: BUENO, MALO o SIN VEREDICTO. Nunca decide el azar.
-HTML + CSS + JavaScript con módulos, sin compilación: se publica tal cual en cualquier hosting estático.
+Juego de boxeo 3D vertical (9:16) para TikTok LIVE. El campeón tiene 5.000.000 de vida; cada espectador entra en persona a golpearlo con un comentario o con un regalo.
+HTML + CSS + JavaScript con módulos y three.js, sin compilación: se publica tal cual en cualquier hosting estático.
+
+## Reglas
+| Qué envía el espectador | Qué pasa | Daño |
+|---|---|---|
+| Comentario: `Jab`, `Recto`, `Gancho a la cara`, `Gancho al cuerpo` o `Uppercut` | Entra, da ese golpe y se va | 30 |
+| Rosquilla (30 monedas) | Ráfaga Imparable | 100.000 |
+| Corazón en la mano (100 monedas) | Puño Solar | 300.000 |
+| Night Star (199 monedas) | Puño Meteórico | 600.000 |
+
+- Un turno a la vez. Los regalos pasan antes que los comentarios; cada cola respeta el orden de llegada. Un golpe ya empezado siempre termina.
+- Un combo de N regalos son N turnos seguidos.
+- El regalo se reconoce por su nombre y, si el nombre llega en otro idioma, por su precio exacto en monedas.
+- Tras un regalo el campeón se desintegra y se reconstruye. Con la vida a cero no se reconstruye: la partida se detiene hasta que pulses «Nueva partida».
+- **Todos los números y nombres se cambian en `js/moves.js`.**
 
 ## Estructura
 | Ruta | Qué contiene |
 |---|---|
-| `js/director.js` | Secuencia del turno, veredicto, saltar y repetir |
-| `js/character.js` · `js/judge.js` | Participantes (cara, ropa, animación) · juez robot |
-| `js/stage.js` · `js/fx.js` | Plató, luces, portales, público · guante, confeti, estrellas |
-| `js/camera.js` · `js/audio.js` · `js/post.js` | Planos · sonido sintetizado · brillo, color y reflejos |
-| `js/verdict.js` | Reglas locales: verbos, sujeto, negación y expresiones colombianas (no es IA) |
-| `js/brain.js` | Quién decide: corrección manual > modelo de lenguaje > reglas locales |
-| `js/queue.js` · `js/gifts.js` | Fila por ID de persona · **tabla de lo que hace cada regalo** |
-| `js/sources/tiktok.js` · `js/sources/demo.js` | LIVE real a través del servidor · usuarios ficticios `@demo_…` |
-| `server/` | Servidor propio: TikTok LIVE y modelo de lenguaje, con las claves fuera del navegador |
-| `js/ui.js` | Tarjeta, marcadores y panel |
-| `blender/*.py` | Modelos, esqueletos, animaciones y texturas hechos con Blender 5.3 |
+| `js/moves.js` | Vida, golpes, regalos y lectura de comentarios |
+| `js/queue.js` | Las dos colas, sin duplicados · la vida (único sitio donde se resta) |
+| `js/director.js` | Secuencia de cada golpe y regalo, reconstrucción y derrota |
+| `js/fighter.js` · `js/world.js` | Luchadores (cara, ropa, fractura) · montañas, bosque, hierba y cielo |
+| `js/fx.js` · `js/post.js` | Partículas, energía, puño gigante · brillo, color y desenfoque |
+| `js/camera.js` · `js/audio.js` · `js/ui.js` | Planos · sonido sintetizado · marcadores y panel |
+| `js/sources/tiktok.js` · `js/sources/demo.js` | LIVE real a través del servidor · comentarios ficticios `@demo_…` |
+| `server/` | Servidor propio que escucha el LIVE |
+| `blender/*.py` | Modelos, esqueleto y animaciones hechos con Blender 5.3 |
 
 ## Conectar con TikTok LIVE
 GitHub Pages solo muestra la página: para recibir comentarios y regalos hace falta el servidor de `server/` (Node 20 o superior).
@@ -30,30 +42,24 @@ Después: panel > TikTok LIVE > tu @usuario > **Conectar con mi LIVE** (tienes q
 |---|---|
 | `CLAVE_PANEL` | Clave de acceso. Sin ella se genera una al arrancar |
 | `EULER_API_KEY` | Opcional. Clave de eulerstream.com, el servicio de firmas que usa la librería |
-| `ANTHROPIC_API_KEY` y `JUEZ_MODELO` | Opcionales, van juntas. Activan el juez con modelo de lenguaje |
 
 La conexión usa `tiktok-live-connector`, una librería **no oficial**: puede dejar de funcionar si TikTok cambia algo.
-
-## Fila
-```js
-queue.add({ id: 'id-estable', user: 'lupita_23', display: 'Lupita', comment: 'Ayudé a mi abuela' });
-gifts.receive({ id: 'id-estable', user: 'lupita_23', gift: 'Rose', coins: 10, count: 2 });
-```
 
 ## Regenerar los modelos (opcional)
 ```sh
 pip install bpy==5.3.1 numpy pillow
-python blender/characters.py && python blender/judge.py && python blender/stage.py ruta/Bungee-Regular.ttf
+python blender/luchador.py /tmp/luchador.glb
+python blender/mundo.py /tmp/mundo.glb assets/models/mundo.json assets/textures/cesped.jpg
 npm i @gltf-transform/core @gltf-transform/extensions @gltf-transform/functions meshoptimizer
-node blender/optimize.mjs entrada.glb salida.glb
+node blender/optimize.mjs /tmp/luchador.glb assets/models/luchador.glb
+node blender/optimize.mjs /tmp/mundo.glb assets/models/mundo.glb
 ```
-`data-bytes` en `index.html` es la suma de los tres GLB (barra de carga).
+`data-bytes` en `index.html` es la suma de los dos GLB (barra de carga).
 
 ## Probar
 ```sh
 python3 -m http.server 8123
-node tests/verdict.mjs                          # frases del juez
-(cd server && npm ci) && node tests/logic.mjs   # identidad, fila, regalos, servidor
+(cd server && npm ci) && node tests/logic.mjs   # reglas, colas, vida, servidor
 node tests/smoke.cjs http://localhost:8123/     # juego completo; necesita Playwright
 ```
 `?q=0` … `?q=4` fija la calidad (0 = máxima). Sin ese parámetro se ajusta sola.

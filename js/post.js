@@ -1,4 +1,4 @@
-// Render HDR -> bloom ligero -> mapeo de tono, viñeta y destellos. Incluye reflejo planar del suelo.
+// Render HDR -> bloom ligero -> desenfoque de velocidad, líneas de impacto, tinte, mapeo de tono y destellos. También dibuja el recuadro de la carrera.
 import * as T from '../vendor/three.bundle.js';
 
 const VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
@@ -19,13 +19,16 @@ export class Post {
       void main(){ vec3 c = texture2D(t, vUv).rgb * 4.; c += (texture2D(t, vUv + vec2(px.x, 0.)).rgb + texture2D(t, vUv - vec2(px.x, 0.)).rgb + texture2D(t, vUv + vec2(0., px.y)).rgb + texture2D(t, vUv - vec2(0., px.y)).rgb) * 2.;
         c += texture2D(t, vUv + px).rgb + texture2D(t, vUv - px).rgb + texture2D(t, vUv + vec2(px.x, -px.y)).rgb + texture2D(t, vUv + vec2(-px.x, px.y)).rgb; gl_FragColor = vec4(c / 16. * k, 1.); }`, { t: { value: null }, px: { value: new T.Vector2() }, k: { value: 0.85 } });
     this.up.blending = T.AdditiveBlending; this.up.transparent = true;
-    this.U = { t: { value: null }, b: { value: null }, bk: { value: 0.5 }, exposure: { value: 1 }, vig: { value: 0.28 }, flash: { value: new T.Vector4(1, 1, 1, 0) }, asp: { value: 1 }, sat: { value: 1.08 }, wipe: { value: 0 } };
-    this.out = quad(`uniform sampler2D t, b; uniform float bk, exposure, vig, asp, sat, wipe; uniform vec4 flash;
+    this.U = { t: { value: null }, b: { value: null }, bk: { value: 0.5 }, exposure: { value: 1 }, vig: { value: 0.28 }, flash: { value: new T.Vector4(1, 1, 1, 0) }, asp: { value: 1 }, sat: { value: 1.12 }, blur: { value: 0 }, lines: { value: 0 }, ctr: { value: new T.Vector2(0.5, 0.5) }, lineC: { value: new T.Color(1, 1, 1) }, grade: { value: new T.Color(1, 1, 1) }, time: { value: 0 } };
+    this.sub = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples: 4 });
+    this.out = quad(`uniform sampler2D t, b; uniform float bk, exposure, vig, asp, sat, blur, lines, time; uniform vec2 ctr; uniform vec3 lineC, grade; uniform vec4 flash; float h1(float n){ return fract(sin(n * 78.233) * 43758.5453); }
       vec3 tone(vec3 x){ x *= .82; vec3 a = x * (2.51 * x + .03), d = x * (2.43 * x + .59) + .14; return clamp(a / d, 0., 1.); }
-      void main(){ vec3 c = texture2D(t, vUv).rgb + texture2D(b, vUv).rgb * bk; c = tone(c * exposure);
+      void main(){ vec3 c; if (blur > .002) { vec2 d = (vUv - ctr) * blur; float j = h1(dot(gl_FragCoord.xy, vec2(.0671, .1183))); c = vec3(0.); for (int i = 0; i < 9; i++) c += min(texture2D(t, vUv - d * (float(i) + j) / 9.).rgb, vec3(6.)); c /= 9.; } else c = texture2D(t, vUv).rgb;
+        c += texture2D(b, vUv).rgb * bk; c *= grade;
+        if (lines > .002) { vec2 q = (vUv - ctr) * vec2(asp, 1.); float r = length(q), a = atan(q.y, q.x) * 28.65, s = floor(time * 18.), n = h1(floor(a) + s * 7.), e = abs(fract(a) - .5); float l = step(.62, n) * smoothstep(.5 * h1(n + 3.), 0., e) * smoothstep(.16 + .22 * h1(n + 1.), .62, r); c = mix(c, lineC * 2.4, l * lines); }
+        c = tone(c * exposure);
         float l = dot(c, vec3(.2126, .7152, .0722)); c = mix(vec3(l), c, sat);
         vec2 q = (vUv - .5) * vec2(min(asp * 1.4, 1.), 1.); c *= 1. - vig * smoothstep(.25, .85, length(q) * 1.35); c = mix(c, flash.rgb, flash.a);
-        if (wipe > 0.) c *= smoothstep(-.01, .01, length((vUv - .5) * vec2(asp, 1.)) - (wipe) * 1.2) * -1. + 1.;
         c = mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c)); gl_FragColor = vec4(c, 1.); }`, this.U);
   }
   setSize(w, h) {
@@ -42,27 +45,11 @@ export class Post {
     }
     this.U.t.value = this.main.texture; this.U.b.value = this.mips[0].texture; this.U.bk.value = this.bloomOn ? 0.30 : 0; this.pass(this.out, null);
   }
-}
-
-/** Reflejo planar en y=0, a baja resolución y con mipmaps para difuminarlo. */
-export class FloorMirror {
-  constructor() {
-    this.rt = new T.WebGLRenderTarget(256, 512, { type: T.HalfFloatType, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter });
-    this.cam = new T.PerspectiveCamera(); this.matrix = new T.Matrix4(); this.on = true; this.hide = [];
-    this.bias = new T.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
-    this.p = new T.Vector3(); this.t = new T.Vector3(); this.u = new T.Vector3(); this.pl = new T.Plane(); this.q = new T.Vector4(); this.cp = new T.Vector4();
-  }
-  render(r, scene, camera) {
-    const c = this.cam; camera.updateMatrixWorld(); const e = camera.matrixWorld.elements;
-    this.p.setFromMatrixPosition(camera.matrixWorld); this.t.set(-e[8], -e[9], -e[10]).add(this.p); this.u.set(e[4], e[5], e[6]);
-    c.position.set(this.p.x, -this.p.y, this.p.z); c.up.set(this.u.x, -this.u.y, this.u.z); this.t.y *= -1; c.lookAt(this.t);
-    c.projectionMatrix.copy(camera.projectionMatrix); c.projectionMatrixInverse.copy(camera.projectionMatrixInverse); c.updateMatrixWorld();
-    c.matrixWorldInverse.copy(c.matrixWorld).invert(); this.matrix.copy(this.bias).multiply(c.projectionMatrix).multiply(c.matrixWorldInverse);
-    // plano cercano oblicuo: descarta lo que queda bajo el suelo (y < 0.05)
-    const pl = this.pl.setComponents(0, 1, 0, -0.05).applyMatrix4(c.matrixWorldInverse), P = c.projectionMatrix.elements, q = this.q, cp = this.cp.set(pl.normal.x, pl.normal.y, pl.normal.z, pl.constant);
-    q.set((Math.sign(cp.x) + P[8]) / P[0], (Math.sign(cp.y) + P[9]) / P[5], -1, (1 + P[10]) / P[14]); cp.multiplyScalar(2 / cp.dot(q)); P[2] = cp.x; P[6] = cp.y; P[10] = cp.z + 1; P[14] = cp.w;
-    const v = this.hide.map((o) => o.visible); this.hide.forEach((o) => (o.visible = false));
-    const su = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false; r.setRenderTarget(this.rt); r.render(scene, c); r.shadowMap.autoUpdate = su;
-    this.hide.forEach((o, i) => (o.visible = v[i]));
+  /** Segunda vista en un recuadro. rect en píxeles CSS desde arriba a la izquierda. */
+  inset(scene, camera, { x, y, w, h }, H) {
+    const r = this.r, pr = r.getPixelRatio(), W2 = Math.max(2, Math.round(w * pr * 0.9)), H2 = Math.max(2, Math.round(h * pr * 0.9)), U = this.U; if (this.sub.width !== W2 || this.sub.height !== H2) this.sub.setSize(W2, H2);
+    const keep = [U.blur.value, U.lines.value, U.flash.value.w, U.vig.value, U.asp.value, U.ctr.value.clone()], su = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false; r.setRenderTarget(this.sub); r.render(scene, camera); r.shadowMap.autoUpdate = su;
+    U.t.value = this.sub.texture; U.b.value = this.mips[0].texture; U.bk.value = 0; U.blur.value = 0.10; U.lines.value = 0.55; U.flash.value.w = 0; U.vig.value = 0; U.asp.value = w / h; U.ctr.value.set(0.5, 0.5); r.setRenderTarget(null); r.setViewport(x, H - y - h, w, h); r.setScissor(x, H - y - h, w, h); r.setScissorTest(true); this.mesh.material = this.out; r.render(this.scene, this.cam); r.setScissorTest(false); r.setViewport(0, 0, r.domElement.width / pr, r.domElement.height / pr);
+    [U.blur.value, U.lines.value, U.flash.value.w, U.vig.value, U.asp.value] = keep; U.ctr.value.copy(keep[5]);
   }
 }
