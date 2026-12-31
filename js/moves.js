@@ -27,8 +27,8 @@ export const GIFTS = {
 export const OTHER_GIFTS = ['confetti', 'confeti', 'hearts', 'corazones', 'sunglasses', 'gafas de sol', 'lentes de sol'];
 
 export const norm = (s) => String(s ?? '').normalize('NFKD').replace(/\p{Cf}/gu, '').toLowerCase().replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
-const WORDS = [['jab', /\b(jab)+s?\d*\b/], ['recto', /\brectos?\b/], ['ganchoCara', /\bganchos?\b.*\bcara\b/], ['ganchoCuerpo', /\bganchos?\b.*\bcuerpo\b/], ['uppercut', /\b(uper ?cuts?|aper ?cuts?)\b/]];
-/** Golpe que pide un comentario, o null. Acepta mayúsculas, tildes, letras decoradas («𝐉𝐚𝐛»), caracteres invisibles, letras repetidas («JAAAB») y texto alrededor. Si pide varios, vale el primero. */
+const WORDS = [['jab', /\b(jab|jap|jav|yab|jba|j a b)+s?\d*\b/], ['recto', /\brectos?\b/], ['ganchoCara', /\bganchos?\b.*\bcara\b/], ['ganchoCuerpo', /\bganchos?\b.*\bcuerpo\b/], ['uppercut', /\b[ua]per ?[ck]u[tp]s?\b/]];
+/** Golpe que pide un comentario, o null. Acepta mayúsculas, tildes, letras decoradas («𝐉𝐚𝐛»), caracteres invisibles, letras repetidas («JAAAB»), errores de dedo («jap») y texto alrededor. Si pide varios, vale el primero. */
 export function readAttack(text) {
   const t = norm(text).replace(/(.)\1+/g, '$1'); let best = null, at = Infinity;
   for (const [k, re] of WORDS) { const m = re.exec(t); if (!m) continue; const end = m.index + m[0].length, i = k.startsWith('gancho') ? m.index + end / 1e4 : m.index; if (i < at) { at = i; best = k; } }

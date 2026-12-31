@@ -12,7 +12,7 @@ HTML + CSS + JavaScript con módulos y three.js, sin compilación: se publica ta
 | Corazón en la mano (100 monedas) | Puño Solar | 300.000 |
 | Night Star (199 monedas) | Puño Meteórico | 600.000 |
 
-- Un turno a la vez. Primero los regalos, luego los nuevos seguidores y después los comentarios; cada cola respeta el orden de llegada. Un golpe ya empezado siempre termina.
+- Un turno a la vez. Primero los regalos; después se turnan un nuevo seguidor y un comentario, para que quien no sigue la cuenta también salga pronto. Cada cola respeta el orden de llegada. Un golpe ya empezado siempre termina.
 - Un combo de N regalos son N turnos seguidos.
 - El regalo se reconoce por su nombre y, si el nombre llega en otro idioma, por su precio exacto en monedas.
 - El Puño Meteórico y el Puño Solar duran 8 segundos exactos y llevan su propia música.
